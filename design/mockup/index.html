@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyCut editor mockup</title>
+<style>
+/* macOS dark appearance. Values follow AppKit's dark system colours. */
+:root {
+  color-scheme: dark;
+  --titlebar: #2c2c2e;
+  --sidebar: #29292b;         /* the vibrant sidebar, flattened (nothing sits behind it here) */
+  --content: #1e1e1e;         /* controlBackgroundColor */
+  --viewer: #121212;
+  --well: #161618;
+  --label: rgba(255, 255, 255, .86);
+  --label-2: rgba(255, 255, 255, .56);
+  --label-3: rgba(255, 255, 255, .42);
+  --fill: rgba(255, 255, 255, .08);       /* quaternary fill: fields, wells */
+  --fill-2: rgba(255, 255, 255, .14);     /* buttons */
+  --fill-3: rgba(255, 255, 255, .24);     /* selected segment */
+  --sep: rgba(255, 255, 255, .09);
+  --edge: rgba(0, 0, 0, .55);             /* hairline between window areas */
+  --accent: #0a84ff;                      /* systemBlue, dark */
+  --accent-fill: #0071e3;                 /* filled buttons: white text passes AA */
+  --accent-soft: rgba(10, 132, 255, .18);
+  --sel-row: rgba(255, 255, 255, .10);    /* selected sidebar row */
+  /* clip colours: Apple system hues, dimmed so footage stays the loudest thing */
+  --c-video: #27466a;
+  --c-text: #6a4a1c;
+  --c-audio: #1f5236;
+  --c-effect: #1d5560;
+  --r-ctl: 5px; --r-pop: 12px; --r-win: 10px;
+  /* motion, same tokens as stokk (core/motion/springs.dart) */
+  --spring: cubic-bezier(.34, 1.32, .64, 1);
+  --ease: cubic-bezier(.33, 1, .68, 1);
+  --press: 90ms; --fast: 180ms; --panel: 280ms; --page: 420ms;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  font: 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  letter-spacing: -.003em;
+  color: var(--label); background: var(--content);
+  -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; cursor: default;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: default; }
+:focus-visible { outline: 3px solid rgba(10, 132, 255, .55); outline-offset: 0; border-radius: var(--r-ctl); }
+svg.i { width: 16px; height: 16px; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+
+.window {
+  height: 100vh; display: grid;
+  grid-template-columns: 200px 300px minmax(0, 1fr) 290px;
+  grid-template-rows: 52px minmax(0, 1fr) 34px 40%;
+  grid-template-areas: "bar bar bar bar" "side browser viewer insp" "tools tools tools tools" "tl tl tl tl";
+}
+
+/* unified title bar and toolbar */
+.bar { grid-area: bar; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 20px; background: var(--titlebar); box-shadow: inset 0 -1px var(--edge); }
+.lights { display: flex; gap: 8px; margin-right: 70px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.2); }
+.lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+.title { display: flex; flex-direction: column; line-height: 1.15; margin-left: 8px; }
+.title b { font-weight: 700; font-size: 13px; }
+.title span { font-size: 11px; color: var(--label-2); }
+.spacer { flex: 1; }
+.tbtn { height: 28px; min-width: 32px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; color: var(--label-2); }
+.tbtn:hover { background: var(--fill); color: var(--label); }
+.tbtn svg { width: 17px; height: 17px; }
+.group { display: flex; border-radius: 6px; }
+.search { height: 28px; width: 230px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; background: var(--fill); color: var(--label-3); }
+.search svg { width: 14px; height: 14px; }
+.search kbd { margin-left: auto; font: inherit; font-size: 12px; color: var(--label-3); }
+.agent { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--label-2); font-size: 12px; }
+.agent .dot { width: 6px; height: 6px; border-radius: 50%; background: #30d158; }
+.agent b { color: var(--label); font-weight: 500; }
+.push { height: 24px; padding: 0 12px; border-radius: var(--r-ctl); background: var(--accent-fill); color: #fff; font-weight: 500; box-shadow: inset 0 .5px rgba(255,255,255,.25), 0 .5px 1px rgba(0,0,0,.4); }
+.push.plain { background: var(--fill-2); color: var(--label); }
+
+/* sidebar: a source list */
+.side { grid-area: side; background: var(--sidebar); padding: 10px 10px; overflow: auto; box-shadow: inset -1px 0 var(--edge); }
+.side h4 { font-size: 11px; font-weight: 700; color: var(--label-3); padding: 10px 8px 4px; }
+.srow { width: 100%; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; color: var(--label); text-align: left; }
+.srow svg { color: var(--accent); width: 16px; height: 16px; }
+.srow .count { margin-left: auto; color: var(--label-3); font-size: 12px; }
+.srow[aria-selected="true"] { background: var(--sel-row); }
+
+/* browser: the selected library's contents */
+.browser { grid-area: browser; background: var(--content); display: grid; grid-template-rows: 38px minmax(0, 1fr); box-shadow: inset -1px 0 var(--edge); min-height: 0; }
+.bhead { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; box-shadow: inset 0 -1px var(--sep); }
+.bhead b { font-weight: 700; }
+.bhead .count { color: var(--label-3); }
+.shelf { padding: 12px; overflow: auto; min-height: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+.asset { position: relative; aspect-ratio: 16/10; border-radius: 6px; overflow: hidden; background: var(--well); box-shadow: 0 0 0 .5px rgba(255,255,255,.08); }
+.asset .frame { position: absolute; inset: 0; }
+.asset .dur { position: absolute; right: 5px; bottom: 4px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
+.asset .used { position: absolute; left: 5px; bottom: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px rgba(0,0,0,.4); }
+.asset .add { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; background: rgba(30,30,30,.75); display: grid; place-items: center; opacity: 0; }
+.asset:hover .add, .asset:focus-within .add { opacity: 1; }
+.asset .add svg { width: 13px; height: 13px; }
+.asset-name { font-size: 12px; color: var(--label-2); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty { color: var(--label-2); padding: 40px 12px; text-align: center; line-height: 1.45; }
+.drop { height: 30px; margin-bottom: 12px; width: 100%; border-radius: var(--r-ctl); background: var(--fill); color: var(--label); display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* fake footage: hand-picked tones standing in for thumbnails */
+.f1 { background: linear-gradient(160deg, #3b4b55 0%, #1d262c 60%, #2e2a24 100%); }
+.f2 { background: linear-gradient(200deg, #6b5a44 0%, #2a241d 70%); }
+.f3 { background: linear-gradient(180deg, #24343f 0%, #10181d 100%); }
+.f4 { background: linear-gradient(140deg, #4a4035 0%, #1a1814 80%); }
+.f5 { background: linear-gradient(170deg, #2f3d33 0%, #151b17 100%); }
+.f6 { background: linear-gradient(190deg, #503a35 0%, #1c1412 100%); }
+
+/* viewer */
+.viewer { grid-area: viewer; background: var(--viewer); display: grid; grid-template-rows: minmax(0, 1fr) 40px; min-height: 0; }
+.stage { display: grid; place-items: center; padding: 16px 20px 8px; min-height: 0; }
+.canvas { position: relative; height: 100%; max-width: 100%; aspect-ratio: 16/9; overflow: hidden; }
+.canvas .frame { position: absolute; inset: 0; }
+.caption { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); font-weight: 700; font-size: clamp(14px, 2.2vw, 28px); letter-spacing: -.01em; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); white-space: nowrap; }
+.caption .hl { color: #64b5ff; }
+.sel-box { position: absolute; inset: -6px -10px; border: 1px solid var(--accent); }
+.sel-box i { position: absolute; width: 7px; height: 7px; background: #fff; border: 1px solid var(--accent); border-radius: 50%; }
+.sel-box i:nth-child(1) { left: -4px; top: -4px; } .sel-box i:nth-child(2) { right: -4px; top: -4px; }
+.sel-box i:nth-child(3) { left: -4px; bottom: -4px; } .sel-box i:nth-child(4) { right: -4px; bottom: -4px; }
+.transport { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 12px; }
+.tc { font-size: 12px; color: var(--label-2); }
+.tc b { color: var(--label); font-weight: 500; font-size: 13px; }
+.mid { display: flex; gap: 2px; align-items: center; }
+.play svg { width: 20px; height: 20px; }
+.right { display: flex; justify-content: flex-end; gap: 4px; align-items: center; }
+.popup { height: 22px; padding: 0 8px; border-radius: var(--r-ctl); background: var(--fill-2); display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.popup svg { width: 11px; height: 11px; color: var(--label-2); }
+
+/* inspector */
+.insp { grid-area: insp; background: var(--content); overflow: auto; min-height: 0; box-shadow: inset 1px 0 var(--edge); }
+.ihead { padding: 10px 12px; position: sticky; top: 0; background: var(--content); box-shadow: inset 0 -1px var(--sep); z-index: 1; }
+.seg { display: flex; padding: 2px; border-radius: 7px; background: var(--fill); }
+.seg button { flex: 1; height: 20px; border-radius: 5px; font-size: 12px; color: var(--label); }
+.seg button[aria-selected="true"] { background: var(--fill-3); box-shadow: 0 .5px 1px rgba(0,0,0,.35); }
+.group-box { padding: 4px 12px 10px; }
+.group-box + .group-box { box-shadow: inset 0 1px var(--sep); }
+.disclose { width: 100%; display: flex; align-items: center; gap: 4px; height: 30px; font-weight: 700; }
+.disclose svg { width: 12px; height: 12px; color: var(--label-2); transition: transform var(--fast) var(--ease); }
+.disclose[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.disclose[aria-expanded="false"] + .rows { display: none; }
+.row { display: grid; grid-template-columns: 70px 1fr 54px; align-items: center; gap: 8px; min-height: 26px; }
+.row > label { text-align: right; color: var(--label-2); font-size: 12px; }
+.row.wide { grid-template-columns: 70px 1fr; }
+.field { height: 22px; border-radius: var(--r-ctl); background: var(--fill); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.1); display: flex; align-items: center; padding: 0 6px; font-size: 12px; }
+.field.r { justify-content: flex-end; }
+.field.multi { height: auto; min-height: 44px; align-items: flex-start; padding: 5px 6px; line-height: 1.35; }
+.slider { position: relative; height: 4px; border-radius: 2px; background: var(--fill-2); }
+.slider span { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--accent); }
+.slider span::after { content: ""; position: absolute; right: -8px; top: -6px; width: 16px; height: 16px; border-radius: 50%; background: #e8e8e8; box-shadow: 0 .5px 2px rgba(0,0,0,.5); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.wells { display: flex; gap: 6px; }
+.wells button { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
+.wells button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.history ul { list-style: none; padding: 0; }
+.history li { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 6px 0; align-items: center; }
+.history li + li { box-shadow: inset 0 1px var(--sep); }
+.history .who { color: var(--label-2); font-size: 11px; }
+.history .who.ai { color: var(--accent); }
+.history .push { height: 20px; padding: 0 8px; font-size: 12px; grid-row: span 2; }
+
+/* timeline toolbar */
+.tools { grid-area: tools; background: var(--titlebar); display: flex; align-items: center; gap: 2px; padding: 0 8px; box-shadow: inset 0 1px var(--edge), inset 0 -1px var(--edge); }
+.tools .tbtn { height: 24px; min-width: 28px; }
+.tools .tbtn svg { width: 16px; height: 16px; }
+.tools .tbtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.tools .sep { width: 1px; height: 16px; background: var(--sep); margin: 0 6px; }
+.zoom { display: flex; align-items: center; gap: 8px; color: var(--label-2); margin-left: 6px; }
+.zoom .slider { width: 100px; }
+.zoom .slider span::after { width: 12px; height: 12px; top: -4px; right: -6px; }
+
+/* timeline */
+.tl { grid-area: tl; background: var(--content); display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: 24px minmax(0, 1fr); min-height: 0; position: relative; }
+.ruler-pad { box-shadow: inset 0 -1px var(--sep); }
+.ruler { position: relative; overflow: hidden; color: var(--label-3); font-size: 10px; box-shadow: inset 0 -1px var(--sep); }
+.ruler span { position: absolute; top: 5px; transform: translateX(4px); }
+.ruler i { position: absolute; bottom: 0; width: 1px; height: 6px; background: var(--sep); }
+.heads { display: flex; flex-direction: column; gap: 4px; padding: 8px 6px 8px 8px; }
+.head { display: flex; align-items: center; gap: 0; color: var(--label-3); height: 32px; }
+.head.main { height: 60px; }
+.head .tbtn { height: 22px; min-width: 22px; padding: 0 3px; }
+.head .tbtn svg { width: 14px; height: 14px; }
+.lanes { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 8px 0; overflow: hidden; }
+.lane { position: relative; height: 32px; }
+.lane.main { height: 60px; background: rgba(255,255,255,.025); border-radius: 4px; }
+.clip { position: absolute; top: 0; bottom: 0; border-radius: 5px; overflow: hidden; display: flex; align-items: flex-start; padding: 3px 6px; font-size: 11px; font-weight: 500; color: rgba(255,255,255,.9); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12); }
+.clip.video { background: var(--c-video); padding: 0; }
+.clip.video .strip { position: absolute; inset: 16px 0 0; display: flex; }
+.clip.video .strip span { flex: 1; box-shadow: inset -1px 0 rgba(0,0,0,.35); }
+.clip.video .label { position: relative; margin: 2px 6px; }
+.clip.text { background: var(--c-text); }
+.clip.effect { background: var(--c-effect); }
+.clip.audio { background: var(--c-audio); align-items: center; }
+.clip.audio svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.clip.audio .label { position: relative; }
+.clip[aria-selected="true"] { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px var(--accent); }
+.clip.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--accent); background-image: repeating-linear-gradient(135deg, var(--accent-soft) 0 5px, transparent 5px 10px); color: #7cc0ff; }
+.cutmark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--accent); border-radius: 1px; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 1px; background: #ff453a; pointer-events: none; left: calc(96px + var(--ph, 30%)); z-index: 3; }
+.playhead::before { content: ""; position: absolute; top: 0; left: -5px; width: 11px; height: 12px; background: #ff453a; clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); }
+
+/* AI plan: an inline banner, the way macOS shows a pending change */
+.plan { position: absolute; right: 12px; top: 30px; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-radius: 9px; background: #323234; box-shadow: 0 0 0 .5px rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.45); font-size: 12px; }
+.plan b { font-weight: 700; }
+.plan .push { height: 22px; font-size: 12px; }
+
+/* command bar: Spotlight-style panel. The one place a material is used, as macOS does for floating panels */
+.scrim { position: fixed; inset: 0; display: none; align-items: flex-start; justify-content: center; padding-top: 16vh; z-index: 10; }
+.scrim.open { display: flex; }
+.palette { width: 600px; border-radius: var(--r-pop); background: rgba(40, 40, 42, .82); -webkit-backdrop-filter: blur(40px) saturate(1.6); backdrop-filter: blur(40px) saturate(1.6); box-shadow: 0 0 0 .5px rgba(255,255,255,.18), 0 24px 70px rgba(0,0,0,.6); overflow: hidden; }
+.palette .q { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 52px; box-shadow: inset 0 -1px var(--sep); }
+.palette .q svg { width: 20px; height: 20px; color: var(--label-2); }
+.palette input { flex: 1; background: transparent; border: 0; color: var(--label); font: inherit; font-size: 20px; font-weight: 300; outline: none; }
+.palette ul { list-style: none; padding: 6px; max-height: 330px; overflow: auto; }
+.palette li { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 7px; }
+.palette li svg { color: var(--label-2); }
+.palette li.active { background: var(--accent-fill); }
+.palette li.active svg, .palette li.active .words, .palette li.active kbd { color: rgba(255,255,255,.85); }
+.palette li kbd { font: inherit; font-size: 12px; color: var(--label-3); }
+.palette li .words { font-size: 11px; color: var(--label-3); }
+
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 16px); opacity: 0; display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; background: rgba(50, 50, 52, .9); box-shadow: 0 0 0 .5px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.5); font-weight: 500; z-index: 20; transition: opacity var(--fast) var(--ease), transform var(--panel) var(--spring); }
+.toast svg { color: #30d158; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* motion, from stokk */
+.tbtn, .srow, .push, .asset, .clip, .seg button, .add { transition: transform var(--press) var(--ease), background var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), opacity var(--fast) var(--ease); }
+.tbtn:active, .push:active, .asset:active { transform: scale(.96); }
+.play:active { transform: scale(.88); }
+.clip[aria-selected="true"] { animation: pick var(--panel) var(--spring); }
+@keyframes pick { from { box-shadow: inset 0 0 0 0 #fff, 0 0 0 0 var(--accent); } }
+.shelf.swap { animation: page var(--page) var(--ease); }
+@keyframes page { from { opacity: 0; transform: scale(1.03); } }
+.scrim.open .palette { animation: pop var(--panel) var(--spring); }
+@keyframes pop { from { opacity: 0; transform: scale(.96); } }
+.plan { animation: rise var(--panel) var(--spring) .4s backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.plan.gone { opacity: 0; transform: translateY(-6px); transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease); pointer-events: none; }
+.clip.ghost.applied { background: var(--c-effect); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12); color: rgba(255,255,255,.9); transition: background var(--panel) var(--ease), color var(--panel); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .palette { background: #2c2c2e; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+</style>
+</head>
+<body>
+<!--ICONS-->
+<div class="window">
+
+  <header class="bar">
+    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <button class="tbtn" aria-label="Show or hide sidebar"><svg class="i"><use href="#i-sidebar"/></svg></button>
+    <span class="title"><b>Local AI explainer</b><span>Edited just now</span></span>
+    <span class="spacer"></span>
+    <span class="group">
+      <button class="tbtn" aria-label="Undo"><svg class="i"><use href="#i-undo"/></svg></button>
+      <button class="tbtn" aria-label="Redo"><svg class="i"><use href="#i-redo"/></svg></button>
+    </span>
+    <span class="agent"><span class="dot"></span><b>Claude Code</b> connected</span>
+    <button class="search" id="openCmd"><svg class="i"><use href="#i-search"/></svg>Find a tool<kbd>⌘K</kbd></button>
+    <button class="push">Export</button>
+  </header>
+
+  <nav class="side" aria-label="Library" role="tablist" aria-orientation="vertical">
+    <h4>Library</h4>
+    <button class="srow" role="tab" aria-selected="true" data-tab="media"><svg class="i"><use href="#i-media"/></svg>Media<span class="count num">6</span></button>
+    <button class="srow" role="tab" data-tab="audio"><svg class="i"><use href="#i-audio"/></svg>Audio<span class="count num">3</span></button>
+    <button class="srow" role="tab" data-tab="text"><svg class="i"><use href="#i-text"/></svg>Text</button>
+    <button class="srow" role="tab" data-tab="captions"><svg class="i"><use href="#i-captions"/></svg>Captions</button>
+    <h4>Looks</h4>
+    <button class="srow" role="tab" data-tab="effects"><svg class="i"><use href="#i-effects"/></svg>Effects</button>
+    <button class="srow" role="tab" data-tab="transitions"><svg class="i"><use href="#i-transitions"/></svg>Transitions</button>
+    <button class="srow" role="tab" data-tab="filters"><svg class="i"><use href="#i-filters"/></svg>Filters</button>
+    <button class="srow" role="tab" data-tab="adjust"><svg class="i"><use href="#i-adjust"/></svg>Adjust</button>
+    <button class="srow" role="tab" data-tab="stickers"><svg class="i"><use href="#i-sticker"/></svg>Stickers</button>
+    <h4>Made by you and AI</h4>
+    <button class="srow" role="tab" data-tab="templates"><svg class="i"><use href="#i-templates"/></svg>Templates</button>
+  </nav>
+
+  <section class="browser" aria-label="Library contents">
+    <div class="bhead"><b id="shelfTitle">Media</b><span class="count num" id="shelfCount"></span><span class="spacer"></span><button class="tbtn" aria-label="Import files"><svg class="i"><use href="#i-plus"/></svg></button></div>
+    <div class="shelf" id="shelf"></div>
+  </section>
+
+  <main class="viewer">
+    <div class="stage">
+      <div class="canvas">
+        <div class="frame f1"></div>
+        <div class="caption">So here's the thing about <span class="hl">local AI</span><div class="sel-box"><i></i><i></i><i></i><i></i></div></div>
+      </div>
+    </div>
+    <div class="transport">
+      <span class="tc num"><b id="tc">00:00:24:00</b>&nbsp; / 01:20:00</span>
+      <div class="mid">
+        <button class="tbtn" aria-label="Previous frame"><svg class="i"><use href="#i-prev"/></svg></button>
+        <button class="tbtn play" id="play" aria-label="Play"><svg class="i"><use href="#i-play"/></svg></button>
+        <button class="tbtn" aria-label="Next frame"><svg class="i"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="right">
+        <button class="popup num">16:9<svg class="i"><use href="#i-chevron"/></svg></button>
+        <button class="popup">Fit<svg class="i"><use href="#i-chevron"/></svg></button>
+        <button class="tbtn" aria-label="Full screen"><svg class="i"><use href="#i-fullscreen"/></svg></button>
+      </div>
+    </div>
+  </main>
+
+  <aside class="insp" aria-label="Inspector">
+    <div class="ihead">
+      <div class="seg" role="tablist">
+        <button role="tab" aria-selected="true">Text</button>
+        <button role="tab" aria-selected="false">Animation</button>
+        <button role="tab" aria-selected="false">History</button>
+      </div>
+    </div>
+    <div class="group-box">
+      <button class="disclose" aria-expanded="true"><svg class="i"><use href="#i-chevron"/></svg>Text</button>
+      <div class="rows">
+        <div class="row wide"><label>Words</label><div class="field multi">So here's the thing about local AI</div></div>
+        <div class="row wide"><label>Font</label><button class="popup" style="justify-content:space-between">Satoshi Bold<svg class="i"><use href="#i-chevron"/></svg></button></div>
+        <div class="row"><label>Size</label><div class="slider"><span style="width:52%"></span></div><span class="field r num">30</span></div>
+        <div class="row"><label>Opacity</label><div class="slider"><span style="width:100%"></span></div><span class="field r num">100%</span></div>
+        <div class="row wide"><label>Colour</label>
+          <div class="wells">
+            <button aria-label="White" aria-pressed="true" style="background:#fff"></button>
+            <button aria-label="Blue" aria-pressed="false" style="background:#64b5ff"></button>
+            <button aria-label="Yellow" aria-pressed="false" style="background:#ffd60a"></button>
+            <button aria-label="Black" aria-pressed="false" style="background:#111"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="group-box">
+      <button class="disclose" aria-expanded="true"><svg class="i"><use href="#i-chevron"/></svg>Transform</button>
+      <div class="rows">
+        <div class="row"><label>Scale</label><div class="slider"><span style="width:40%"></span></div><span class="field r num">100%</span></div>
+        <div class="row"><label>Rotation</label><div class="slider"><span style="width:50%"></span></div><span class="field r num">0°</span></div>
+        <div class="row wide"><label>Position</label><span class="pair"><span class="field r num">X 0</span><span class="field r num">Y −0.62</span></span></div>
+      </div>
+    </div>
+    <div class="group-box history">
+      <button class="disclose" aria-expanded="true"><svg class="i"><use href="#i-chevron"/></svg>Recent changes</button>
+      <ul class="rows">
+        <li><span>Split 3 clips at pauses</span><button class="push plain">Undo all</button><span class="who ai">Claude Code, just now</span></li>
+        <li><span>Add caption</span><span></span><span class="who">You, 2 min ago</span></li>
+        <li><span>Trim clip</span><span></span><span class="who">You, 3 min ago</span></li>
+        <li><span>Import 6 files</span><span></span><span class="who">Terminal, 9 min ago</span></li>
+      </ul>
+    </div>
+  </aside>
+
+  <div class="tools" role="toolbar" aria-label="Timeline tools">
+    <button class="tbtn" aria-pressed="true" aria-label="Select"><svg class="i"><use href="#i-cursor"/></svg></button>
+    <button class="tbtn" aria-label="Split at playhead (⌘B)"><svg class="i"><use href="#i-split"/></svg></button>
+    <button class="tbtn" aria-label="Delete"><svg class="i"><use href="#i-delete"/></svg></button>
+    <span class="sep"></span>
+    <button class="tbtn" aria-label="Freeze frame"><svg class="i"><use href="#i-freeze"/></svg></button>
+    <button class="tbtn" aria-label="Reverse"><svg class="i"><use href="#i-reverse"/></svg></button>
+    <button class="tbtn" aria-label="Mirror"><svg class="i"><use href="#i-mirror"/></svg></button>
+    <button class="tbtn" aria-label="Crop"><svg class="i"><use href="#i-crop"/></svg></button>
+    <button class="tbtn" aria-label="Speed"><svg class="i"><use href="#i-speed"/></svg></button>
+    <button class="tbtn" aria-label="Add keyframe"><svg class="i"><use href="#i-keyframe"/></svg></button>
+    <span class="spacer"></span>
+    <button class="tbtn" aria-pressed="true" aria-label="Snapping (N)"><svg class="i"><use href="#i-magnet"/></svg></button>
+    <span class="zoom"><svg class="i"><use href="#i-zoomout"/></svg><div class="slider"><span style="width:45%"></span></div><svg class="i"><use href="#i-zoomin"/></svg></span>
+  </div>
+
+  <section class="tl" aria-label="Timeline">
+    <div class="ruler-pad"></div>
+    <div class="ruler num" id="ruler"></div>
+    <div class="heads">
+      <div class="head"><button class="tbtn" aria-label="Lock track"><svg class="i"><use href="#i-lock"/></svg></button><button class="tbtn" aria-label="Hide track"><svg class="i"><use href="#i-eye"/></svg></button></div>
+      <div class="head"><button class="tbtn" aria-label="Lock track"><svg class="i"><use href="#i-lock"/></svg></button><button class="tbtn" aria-label="Hide track"><svg class="i"><use href="#i-eye"/></svg></button></div>
+      <div class="head main"><button class="tbtn" aria-label="Lock track"><svg class="i"><use href="#i-lock"/></svg></button><button class="tbtn" aria-label="Mute track"><svg class="i"><use href="#i-volume"/></svg></button></div>
+      <div class="head"><button class="tbtn" aria-label="Lock track"><svg class="i"><use href="#i-lock"/></svg></button><button class="tbtn" aria-label="Mute track"><svg class="i"><use href="#i-volume"/></svg></button></div>
+    </div>
+    <div class="lanes">
+      <div class="lane">
+        <div class="clip effect" style="left:2%;width:9%" tabindex="0">Film grain</div>
+        <div class="clip ghost" style="left:47%;width:12%">Zoom punch (plan)</div>
+      </div>
+      <div class="lane">
+        <div class="clip text" style="left:4%;width:17%" tabindex="0">Title: Local AI</div>
+        <div class="clip text" style="left:24%;width:20%" tabindex="0" aria-selected="true">So here's the thing about…</div>
+        <div class="clip text" style="left:62%;width:16%" tabindex="0">It never leaves your Mac</div>
+      </div>
+      <div class="lane main" id="mainLane"></div>
+      <div class="lane">
+        <div class="clip audio" style="left:0;width:86%" tabindex="0"><svg id="wave" preserveAspectRatio="none"></svg><span class="label">Low hum bed.wav</span></div>
+      </div>
+    </div>
+    <div class="playhead" id="playhead"></div>
+    <div class="plan" role="status"><span><b>Claude Code</b> wants to add 1 effect</span><button class="push plain skip">Skip</button><button class="push apply">Apply</button></div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="scrim" id="scrim">
+  <div class="palette" role="dialog" aria-label="Find a tool">
+    <div class="q"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="What do you want to do?" autocomplete="off"></div>
+    <ul id="results"></ul>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const icon = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
+
+const shelves = {
+  media: [["f1","Intro wide","0:18"],["f2","Desk close","0:09"],["f3","Screen record","0:41"],["f4","B-roll walk","0:12"],["f5","Plant detail","0:06"],["f6","Outro","0:11"]],
+  audio: [["f5","Low hum bed","2:10"],["f3","Click","0:01"],["f6","Whoosh","0:02"]],
+  text: [["f2","Plain title",""],["f4","Lower third",""],["f1","Big number",""]],
+  effects: [["f3","Film grain",""],["f6","Zoom punch",""],["f1","Glitch flicker",""],["f5","Soft glow",""]],
+  templates: [["f4","Talking head intro","0:05"],["f2","Quote card","0:04"]],
+};
+
+function renderShelf(tab, label) {
+  const items = shelves[tab];
+  $("#shelfTitle").textContent = label;
+  $("#shelfCount").textContent = items ? items.length : "";
+  if (!items) {
+    $("#shelf").innerHTML = `<p class="empty">Nothing here yet.<br>Ask Claude Code to make one, or add your own.</p>`;
+    return;
+  }
+  $("#shelf").innerHTML = `<div class="grid">${items.map(([f, n, d], i) => `
+    <div><div class="asset" tabindex="0"><div class="frame ${f}"></div>
+      ${tab === "media" && i < 3 ? '<span class="used" title="In the timeline"></span>' : ""}
+      ${d ? `<span class="dur num">${d}</span>` : ""}
+      <button class="add" aria-label="Add ${n} at playhead">${icon("plus")}</button></div>
+      <div class="asset-name">${n}</div></div>`).join("")}</div>`;
+}
+
+document.querySelectorAll(".srow").forEach((t) => t.addEventListener("click", () => {
+  document.querySelectorAll(".srow").forEach((x) => x.setAttribute("aria-selected", x === t));
+  renderShelf(t.dataset.tab, t.childNodes[1].textContent);
+  const shelf = $("#shelf"); shelf.classList.remove("swap"); void shelf.offsetWidth; shelf.classList.add("swap");
+}));
+renderShelf("media", "Media");
+
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () =>
+  b.parentNode.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b))));
+document.querySelectorAll(".disclose").forEach((b) => b.addEventListener("click", () =>
+  b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true")));
+
+// main track: clips sit end to end
+const mainClips = [["f1","Intro wide",18],["f3","Screen record",22],["f2","Desk close",9],["f4","B-roll walk",12],["f6","Outro",9]];
+const total = 80;
+let x = 0;
+$("#mainLane").innerHTML = mainClips.map(([f, n, len]) => {
+  const html = `<div class="clip video" style="left:${x / total * 100}%;width:calc(${len / total * 100}% - 2px)" tabindex="0">
+    <div class="strip">${Array.from({ length: Math.max(2, Math.round(len / 3)) }, () => `<span class="${f}"></span>`).join("")}</div>
+    <span class="label">${n}</span></div>`;
+  x += len; return html;
+}).join("") + [33, 52, 68].map((p) => `<span class="cutmark" style="left:${p}%"></span>`).join("");
+
+// ruler
+$("#ruler").innerHTML = Array.from({ length: 17 }, (_, i) =>
+  `<i style="left:${i * 6.25}%"></i>${i % 2 === 0 ? `<span style="left:${i * 6.25}%">00:${String(i * 5).padStart(2, "0")}</span>` : ""}`).join("");
+
+// waveform, deterministic so it doesn't jump between reloads
+const w = $("#wave"); const bars = 220; let seed = 7;
+const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+w.setAttribute("viewBox", `0 0 ${bars} 32`);
+w.innerHTML = Array.from({ length: bars }, (_, i) => {
+  const h = 4 + (Math.sin(i / 9) * 0.4 + 0.6) * rnd() * 22;
+  return `<rect x="${i}" y="${16 - h / 2}" width=".6" height="${h}" fill="rgba(140,230,170,.4)"/>`;
+}).join("");
+
+// clip selection
+$(".lanes").addEventListener("click", (e) => {
+  const c = e.target.closest(".clip:not(.ghost)"); if (!c) return;
+  document.querySelectorAll(".clip").forEach((x) => x.removeAttribute("aria-selected"));
+  c.setAttribute("aria-selected", "true");
+});
+
+// playback
+let playing = false, ph = 30, timer;
+function setPh(v) {
+  ph = v % 100; $("#playhead").style.setProperty("--ph", `calc((100% - 96px) * ${ph / 100})`);
+  const f = Math.round(ph / 100 * total * 30), s = Math.floor(f / 30);
+  $("#tc").textContent = `00:00:${String(s % 60).padStart(2, "0")}:${String(f % 30).padStart(2, "0")}`;
+}
+setPh(ph);
+$("#play").addEventListener("click", () => {
+  playing = !playing;
+  $("#play").innerHTML = icon(playing ? "pause" : "play");
+  $("#play").setAttribute("aria-label", playing ? "Pause" : "Play");
+  clearInterval(timer);
+  if (playing) timer = setInterval(() => setPh(ph + 0.05), 1000 / 30);
+});
+
+// AI plan: apply or skip
+function toast(text) { const t = $("#toast"); t.innerHTML = icon("check") + text; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
+$(".plan .apply").addEventListener("click", () => {
+  $(".plan").classList.add("gone");
+  const g = $(".clip.ghost"); g.classList.add("applied"); g.textContent = "Zoom punch";
+  toast("Applied. Undo with ⌘Z");
+});
+$(".plan .skip").addEventListener("click", () => { $(".plan").classList.add("gone"); $(".clip.ghost").remove(); });
+
+// command bar: one list of tools, each with the words people use
+const tools = [
+  ["split", "Split clip at playhead", "split, cut, slice", "⌘B"],
+  ["delete", "Delete selection", "delete, remove", "⌫"],
+  ["captions", "Make captions from speech", "captions, subtitles, transcribe", ""],
+  ["audio", "Remove silences", "silence, pauses, dead air", ""],
+  ["effects", "Add effect", "effect, glitch, grain", ""],
+  ["speed", "Change speed", "speed, slow motion, fast", ""],
+  ["freeze", "Freeze frame", "freeze, hold, still", ""],
+  ["export", "Export video", "export, render, save mp4", "⌘E"],
+  ["ai", "Ask Claude Code", "help, anything else", ""],
+];
+let active = 0;
+function renderTools() {
+  const q = $("#q").value.trim().toLowerCase();
+  const hits = tools.filter(([, t, words]) => !q || (t + " " + words).toLowerCase().includes(q));
+  const list = hits.length ? hits : [tools[tools.length - 1]];
+  active = Math.min(active, list.length - 1);
+  $("#results").innerHTML = list.map(([i, t, words, k], n) =>
+    `<li class="${n === active ? "active" : ""}">${icon(i)}<span>${t}<div class="words">${words}</div></span><kbd>${k}</kbd></li>`).join("");
+}
+function openCmd() { $("#scrim").classList.add("open"); $("#q").value = ""; active = 0; renderTools(); $("#q").focus(); }
+function closeCmd() { $("#scrim").classList.remove("open"); }
+$("#openCmd").addEventListener("click", openCmd);
+$("#q").addEventListener("input", () => { active = 0; renderTools(); });
+$("#scrim").addEventListener("click", (e) => { if (e.target.id === "scrim") closeCmd(); });
+document.addEventListener("keydown", (e) => {
+  const open = $("#scrim").classList.contains("open");
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmd(); }
+  else if (e.key === "Escape") closeCmd();
+  else if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault(); active = Math.max(0, active + (e.key === "ArrowDown" ? 1 : -1)); renderTools();
+  } else if (e.key === " " && !open) { e.preventDefault(); $("#play").click(); }
+});
+</script>
+</body>
+</html>

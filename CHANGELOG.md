@@ -15,3 +15,6 @@
 - Started the code: git hooks for branch and commit rules, a check script, the `time` crate (120,000 ticks per second, timecodes) and the `project` crate (CapCut-style tracks, commands, all-or-nothing batches, undo, and undo of everything one AI did). 22 tests.
 - Wrote the CapCut-style layout spec in docs/DESIGN.md.
 - MyCut is a personal tool and won't be released, so the README no longer talks about sharing it.
+- Built a clickable CapCut-style editor mockup (design/mockup/editor.html) with the darkroom look: library, player, inspector, toolbar, timeline, AI plan banner, change history and a Cmd+K tool search. Fonts and icons come from files already on the Mac.
+- Switched the mockup's accent to Apple system blue and added Apple-style spring motion, using the same curves and timings as stokk.
+- Restyled the mockup as a native Mac app (macOS dark appearance, SF Pro, source-list sidebar, inspector, Spotlight-style command bar) and added rule UI-M1.

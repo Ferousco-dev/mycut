@@ -105,6 +105,7 @@ MyCut is a local desktop app with no server and no accounts yet. The web and ser
 - Every screen works on phones and desktops with no sideways scrolling.
 - Accessible: real buttons and labels, keyboard support, visible focus, enough contrast.
 - Text never breaks in the middle of a word, a code name or a number.
+- **UI-M1** (MyCut) The editor follows Apple's macOS design rules and should look like a native Mac app. Here that beats the global design rules: SF Pro instead of Satoshi, and macOS materials (blur) only where macOS uses them. Hugeicons stay, because SF Symbols are licensed for native Apple UI only.
 
 ## Testing and done
 
