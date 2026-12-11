@@ -1,0 +1,36 @@
+# MyCut
+
+Local-first agentic video editor for Apple Silicon Macs. Rust + Tauri 2 core, strict TypeScript + React UI.
+
+Read `RULE.md` before working. Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/decisions/`.
+
+## Map
+- `app/` Tauri shell (Rust)
+- `ui/` React + strict TS
+- `cli/` `mycut` CLI and `mycut mcp` server
+- `crates/time` integer ticks, 120,000 per second (from OpenCut)
+- `crates/project` timeline model and commands (depends on nothing but time)
+- `crates/compositor` wgpu renderer, WASM preview + native export
+- `crates/control` Unix socket for live CLI/agent edits
+- `crates/tools` tool registry (every action, its words, schema)
+- `crates/templates` template format, check, apply
+- `crates/effects` effect packages (WGSL + params)
+- `crates/media` FFmpeg: probe, decode, thumbnails, export
+- `crates/ai` whisper.cpp, ONNX (TTS), llama.cpp
+- `crates/agent` request to commands
+- `crates/models` catalog, downloads, hashes
+- `crates/hardware` chip, RAM, disk, tier
+
+## Commands
+- `sh scripts/check.sh` runs fmt, clippy (pedantic, no unwrap/expect/panic), tests and banned patterns, offline. The pre-push hook runs it.
+- Hooks live in `.githooks` (`git config core.hooksPath .githooks`).
+- Later: `pnpm -C ui typecheck`, `pnpm tauri dev`.
+
+Personal tool, never released. Design: `docs/DESIGN.md`.
+
+## Traps
+- Every project edit is a command (ARC-1). Never mutate the project from anywhere else.
+- No Python in the shipped app. Templates never contain code (DEV-4).
+- OpenCut notes: `docs/research/opencut.md`.
+- The owner has limited internet data: ask before downloads over ~50 MB (PLT-3). Model files are GBs.
+- FFmpeg must be an LGPL build. Don't copy GPL code from Shotcut, Kdenlive or Olive.

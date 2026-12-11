@@ -1,0 +1,13 @@
+[package]
+name = "mycut-project"
+description = "Timeline model and the commands that change it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mycut-time = { path = "../time" }
+
+[lints]
+workspace = true
