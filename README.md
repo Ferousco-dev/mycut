@@ -2,127 +2,146 @@
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-000000?logo=rust&logoColor=white">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white">
-  <img alt="React" src="https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black">
   <img alt="AVFoundation" src="https://img.shields.io/badge/Export-AVFoundation-555555?logo=apple&logoColor=white">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-000000?logo=apple&logoColor=white">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-<p align="center"><b>Edit videos by hand, or just ask. Everything stays on your Mac.</b></p>
+<p align="center"><b>A video editor your coding agent can use. Everything stays on your Mac.</b></p>
 
-MyCut is a free, CapCut-style video editor for Mac, made for developers. Cut and trim on a timeline like any editor, drive it from the terminal, or let your own AI tool edit for you: "remove the silences", "add captions", "make this 30 seconds". You watch every change happen, and undo takes it back.
+<p align="center">
+  <a href="docs/media/demo.mp4"><img alt="Watch the demo: Claude makes a folder, drags it onto VS Code, writes a Go program and runs it, all narrated" src="docs/media/demo.jpg" width="900"></a>
+</p>
 
-Captions and voiceovers run on your own Mac, and MyCut never uploads your videos. If you connect an outside AI tool, it sees only what MyCut sends it: the timeline and, if you allow it, the transcript.
+<p align="center"><a href="docs/media/demo.mp4">▶ Watch the 57-second demo</a>. Nobody touched the mouse: Claude Code drove the Mac, recorded it, narrated it in the owner's voice and edited it with MyCut.</p>
 
-It's my personal tool, built for my own videos. It isn't released or shared.
+MyCut is a local video editor for Apple Silicon Macs. You can cut on a timeline like any editor, drive it from the terminal, or hand it to Claude Code (or any MCP tool) and ask for a demo video. The agent sees the screen as text, moves the pointer like a person, records in pieces, speaks the narration, adds captions and music, and exports versions sized for WhatsApp, X and TikTok. Every change it makes shows up in the app, and one undo takes it back.
 
-> **Status:** early. The engine, the tool list, the `mycut` command and a first Mac app work. No export or AI models yet.
+Nothing is uploaded. Captions, voice and export all run on your Mac.
+
+> **Status:** early, and built for one person's videos first. It works end to end, with rough edges. Issues and pull requests are welcome.
 
 ## What it does
 
 | | |
 |---|---|
-| **Timeline** | Import clips, cut, trim, split, change speed and volume, export MP4 |
-| **Captions** | Turns speech into captions you can edit, on your Mac |
-| **Voiceover** | Type a script, get a voice track |
-| **CLI** | `mycut` does everything the app does, from your terminal or scripts |
-| **Bring your AI** | Connect Claude Code, Cursor or any MCP tool and let it edit while you watch |
-| **Templates and effects** | Make templates, effects and transitions with AI, check and preview them, use them in any video |
-| **Undo anything** | Every edit and every screen change, by you or an AI, can be undone |
-| **Your choice of models** | Setup shows what your Mac can run. Download only what you want, or skip it all |
+| **Timeline** | Cut, trim, split, speed ramps, freeze frames, keyframes, ten transitions, text, stickers, film looks |
+| **Sound** | Music that dips under speech, J and L cuts, pause removal, loudness evened to -14 LUFS |
+| **Captions** | Speech to captions with Apple's recogniser or Whisper, word by word (karaoke or pop), SRT out |
+| **Voice** | Type a line and it's spoken in your own cloned voice, with [Pocket TTS](https://pypi.org/project/pocket-tts/) |
+| **Edit by transcript** | Cut words by number, drop a fluffed take you said again |
+| **Screen recording** | Record the screen or a window in pieces, with zooms that follow the cursor where you want them |
+| **Screen as text** | `mycut screen` turns the app in front into a short numbered map, so an agent can drive the Mac without screenshots |
+| **Export** | MP4 through Apple's AVFoundation, plus versions for WhatsApp, X and TikTok |
+| **CLI and MCP** | `mycut` does everything the app does. `mycut mcp` gives the same tools to Claude Code or any MCP client |
 
-## What you need
+## Set up
 
-- A Mac with Apple Silicon (M1 or newer), macOS 14 or newer
-- 8 GB of memory to edit, 16 GB to use the agent
-- The AI features are optional downloads, from about 100 MB to a few GB each
+You need:
 
-## For developers
-
-Like connecting an AI to Blender, you can connect one to MyCut. This is the plan:
-
-```bash
-mycut import talk.mp4 --track main
-mycut silence remove --min 0.4s
-mycut captions --style bold-pop
-mycut template apply lower-third --at 00:05 --set title="Feranmi"
-mycut render talk.mycut -o talk-final.mp4
-```
-
-Add `mycut mcp` to your AI tool and it gets the same commands. Every change it makes shows up in the app and can be undone.
-
-Templates are plain folders of JSON and media, with no code inside, so a template can't run anything on your Mac, even one an AI wrote.
-
-Details: **[docs/decisions/0002-cli-agents-templates.md](docs/decisions/0002-cli-agents-templates.md)**.
-
-## Quick start
-
-You need Rust, Node and pnpm.
+- A Mac with Apple Silicon, macOS 14 or newer
+- Xcode or its command line tools (`xcode-select --install`), for the Swift export helper
+- [Rust](https://rustup.rs)
+- [Node](https://nodejs.org) and [pnpm](https://pnpm.io), only for the app
 
 ```bash
-git config core.hooksPath .githooks   # turn on the git hooks once
-pnpm -C ui install                    # the screens' packages
-ui/node_modules/.bin/tauri build --debug --bundles app
-open target/debug/bundle/macos/MyCut.app
+git clone https://github.com/Ferousco-dev/mycut.git
+cd mycut
+cargo install --path cli          # puts `mycut` on your PATH
+pnpm -C ui install                # the app's screens
 ```
 
-The app opens `~/Movies/MyCut/Untitled.mycut` and saves after every change. Drop videos, audio or photos on the window to import them.
+Optional extras, each found where you installed it:
 
-Edit the same project from the terminal, or let Claude Code do it:
+| For | Install | Where MyCut looks |
+|---|---|---|
+| Your own voice | [Pocket TTS](https://pypi.org/project/pocket-tts/) in a virtualenv | `~/Desktop/AI Models/pocket-tts`, or set `MYCUT_POCKET_TTS`. Put a short recording of yourself there as `my_voice.m4a` |
+| Whisper captions | `brew install whisper-cpp` and a `ggml-base.bin` model | `MYCUT_WHISPER` and `MYCUT_WHISPER_MODEL` |
+
+Without them, captions use Apple's own speech recognition and voice is skipped.
+
+## Run the app
 
 ```bash
-cargo run -p mycut-cli -- tools cut
-cargo run -p mycut-cli -- run ~/Movies/MyCut/Untitled.mycut text.add text="Hello" at=2s --as "Claude Code"
+ui/node_modules/.bin/tauri build --bundles app
+open target/release/bundle/macos/MyCut.app
 ```
 
-The open window picks up the change within a second. `sh scripts/check.sh` runs every check, the same as before a push.
+It opens `~/Movies/MyCut/Untitled.mycut` and saves after every change. Drop videos, audio or photos on the window to import them. To open another project:
+
+```bash
+open target/release/bundle/macos/MyCut.app --args ~/Movies/MyCut/talk.mycut
+```
+
+The app watches the file, so edits from the CLI or an agent show up within a second.
+
+## Run the CLI
+
+```bash
+mycut new talk.mycut
+mycut tools                                  # every editing tool, with its words
+mycut run talk.mycut media.import path=~/Movies/talk.mov kind=video length=42s
+mycut run talk.mycut clip.add media=1 at=0s
+mycut captions talk.mycut                    # captions from the speech
+mycut run talk.mycut captions.style animate=pop
+mycut quiet talk.mycut                       # cut the silences
+mycut export talk.mycut --for whatsapp,twitter,tiktok
+```
+
+Making a narrated screen demo by hand:
+
+```bash
+mycut record start demo.mycut                # record the screen
+mycut screen                                 # the app in front, as a numbered map
+mycut screen click 12                        # glide to thing 12 and click it
+mycut screen type "hello"                    # type at a person's pace
+mycut record stop
+mycut narrate demo.mycut "What happens in this piece, in a sentence or two."
+mycut demo demo.mycut --title "Hello" --dry  # see the finishing pass, then run it without --dry
+mycut export demo.mycut --for whatsapp
+```
+
+`mycut --help` and `mycut <command> --help` list everything.
+
+## Use it from Claude Code
+
+```bash
+claude mcp add mycut -- mycut mcp
+```
+
+Then ask: *"make a video showing how to set up a Go project in VS Code"*. The [`mycut-demo` skill](.claude/skills/mycut-demo/SKILL.md) in this repo is the recipe Claude follows, with [a guide to getting around macOS](.claude/skills/mycut-demo/macos.md). Recording and driving the Mac need two permissions for the app that runs `mycut`: Screen Recording, and Accessibility. macOS asks the first time.
 
 ## How it's built
 
-One app, one repo. **Rust** does the heavy work (video, export, the models and the agent), **Tauri** turns it into a small Mac app, and **React with strict TypeScript** draws the screens. **Apple's AVFoundation** exports the video on the Mac's hardware. Captions use **whisper.cpp**, voiceovers use the **Kokoro** voice model, and the agent runs on **llama.cpp**, all on your Mac's GPU.
+Rust does the work, Tauri makes the Mac app, and React with strict TypeScript draws the screens. Apple's AVFoundation exports the video through a small Swift helper, `mycut-av`, built with `swiftc` when you build the Rust code. There's no FFmpeg and no Python inside MyCut.
 
-Every edit is a command. The buttons, the CLI and AI tools send the same ones, so an AI can only do what you could do yourself.
+Every edit is a command. The buttons, the CLI and AI tools send the same ones, so an AI can only do what you could do yourself, and undo works the same for all of them.
 
 ```text
 mycut/
-├── app/          the Mac app shell
-├── ui/           the screens (React + TypeScript)
-├── cli/          the mycut command and MCP server
+├── app/            the Mac app (Tauri)
+├── ui/             the screens (React + TypeScript)
+├── cli/            the mycut command and MCP server
+├── .claude/skills/ the demo-video recipe for Claude
 └── crates/
-    ├── project/  the timeline, edits, undo and saving
-    ├── compositor/ draws frames, for preview and export
-    ├── templates/ the template format
-    ├── media/    import, thumbnails, export
-    ├── ai/       captions, voiceover, the agent's model
-    ├── agent/    turns a request into edits
-    ├── models/   optional downloads
-    └── hardware/ checks what your Mac can run
+    ├── time/       integer time, 120,000 ticks a second
+    ├── project/    the timeline, edits, undo and saving
+    ├── tools/      every action, its words and settings
+    ├── media/      export, captions, voice, recording, the screen map
+    ├── library/    open music, sound effects, stickers and looks
+    └── ...         compositor, templates, effects, models, hardware
 ```
 
-More in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**. Why Rust: **[docs/decisions/0001-stack.md](docs/decisions/0001-stack.md)**.
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), with the decisions in [docs/decisions](docs/decisions).
 
 ## Contributing
 
-Help is welcome, especially from people who edit videos a lot.
-
-1. Read **[RULE.md](RULE.md)**.
-2. Create a branch named after the problem: `git switch -c fix/caption-timing-drift`.
-3. Commit short and sharp: `feat: add silence removal to the agent`.
-4. Push and open a pull request. Never push to `main`.
-
-## Docs
-
-| | |
-|---|---|
-| [RULE.md](RULE.md) | The project rules (start here) |
-| [docs/DESIGN.md](docs/DESIGN.md) | The CapCut-style layout and our look |
-| [CHANGELOG.md](CHANGELOG.md) | What changed, and when |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How MyCut is built, and what's open |
-| [docs/decisions/](docs/decisions/) | Decisions and why we made them |
-| [docs/research/editor-features.md](docs/research/editor-features.md) | What a video editor needs, and what's in v1 |
-| [docs/research/opencut.md](docs/research/opencut.md) | What we learned from OpenCut |
-| [docs/research/capcut-under-the-hood.md](docs/research/capcut-under-the-hood.md) | How CapCut works inside |
+1. Read [RULE.md](RULE.md).
+2. Turn on the git hooks once: `git config core.hooksPath .githooks`.
+3. Branch from `main` and name it after the problem: `fix/caption-timing-drift`.
+4. `sh scripts/check.sh` runs every check (format, lints, tests), the same as before a push.
+5. Open a pull request.
 
 ## License
 
-MIT. Use it, change it, share it. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

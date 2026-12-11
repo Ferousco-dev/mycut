@@ -45,12 +45,13 @@ pub fn voice_and_music(project: &Project, voice: Option<&[Id]>) -> (Vec<Id>, Vec
             .collect();
         return (voice.to_vec(), music);
     }
+    // Detached sound from a video, or voice lines MyCut spoke.
     let from_video = |t: &Track| {
         !t.clips.is_empty()
             && t.clips.iter().all(|c| match c.content {
-                ClipContent::Media { media, .. } => project
-                    .media(media)
-                    .is_some_and(|m| m.kind == MediaKind::Video),
+                ClipContent::Media { media, .. } => project.media(media).is_some_and(|m| {
+                    m.kind == MediaKind::Video || crate::voice::is_voice_file(&m.path)
+                }),
                 ClipContent::Text(_) => false,
             })
     };

@@ -6,7 +6,7 @@ pub use clip::{
 };
 use mycut_time::{FrameRate, MediaTime};
 use serde::{Deserialize, Serialize};
-pub use style::{FilmLook, Filter, Look, MAX_OUTLINE, TextStyle, Transform};
+pub use style::{FilmLook, Filter, Look, MAX_OUTLINE, MAX_WORDS, TextStyle, Transform, WordStyle};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]

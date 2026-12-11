@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Opened the project up under MIT. The README now starts with a demo Claude made on its own with MyCut, then how to set up, run the app and use the CLI.
+- The app now builds from any folder; the build step finds the screens through git.
+- Split the MCP tool list into its own file to keep files under 500 lines.
 - Proposed the stack (Rust + Tauri, strict TypeScript UI) and wrote the first architecture, README and project rules.
 - Rewrote the README in the same style as Lumo's, for people who want to use or help build MyCut.
 - Chose the MIT license so anyone can use, change and share MyCut.
@@ -62,3 +65,25 @@
 - Wrote the main aim into docs/VISION.md: Claude records, narrates and edits your demo videos so you don't have to, and it runs headless from the CLI.
 - New rule: no source file over 500 lines, checked by `scripts/check.sh`. Split the biggest files by topic.
 - Dropdowns are now Mac-style menus of our own instead of the web view's, and scrollbars are thin.
+- Reordered the plan around the main aim: recording the Mac comes next, then voice, then the demo recipe.
+- `mycut record start <file>` records the screen or one window in the background while Claude works, and `mycut record stop` puts the piece at the end of the main track. `mycut record windows` lists what can be recorded. A forgotten recording stops itself after 30 minutes. No Dock icon.
+- The cursor's path is saved beside each piece, and the new `clip.follow` tool zooms in where the cursor stays or clicks, pans between nearby spots and zooms back out.
+- The first piece sets the canvas to the screen's shape, so a Mac screen fills the frame.
+- MyCut can now call the voice and speech tools already on this Mac, Pocket TTS and whisper-cli (decision 0006, rule AI-8).
+- `mycut voice <file> "line"` speaks a line with Pocket TTS, in a built-in voice or a cloned one (`--voice path.wav`), and puts it on a voice track. Lines follow each other unless `--at` says where. Music ducks under voice lines.
+- `mycut captions --whisper` captions with Whisper. Its word times are lined up with where speech really is in the sound.
+- Captions keep each word's time. `captions.style animate=karaoke` lights up the word being said; `animate=pop` shows one word at a time. The Caption style panel has a Words switch, and the preview matches the export.
+- `mycut srt <file>` saves the captions as an SRT file.
+- `mycut words <file>` lists every spoken word with a number. `--cut 3-5,9` removes those words and `--retakes` removes fluffed takes that were said again straight after. `--dry` only shows the cuts.
+- Cutting time now shows as "Cut time" in undo.
+- Recording zooms centre on where the cursor rested, not on its way in.
+- Your own voice is the default for `mycut voice`: it uses `my_voice` in the Pocket TTS folder (or `MYCUT_VOICE`), and falls back to alba. Voice recordings in any sound format work; MyCut makes the WAV copy Pocket TTS needs.
+- `mycut demo <file>` polishes recorded, voiced pieces in one step: zooms onto the cursor, dissolves between pieces, a title, word-by-word captions and music under the voice. `--dry` shows the plan first, and `edit.undo_agent name=polish` takes it all back without touching the recordings.
+- `mycut mcp` serves every tool over MCP, plus recording, voice, captions, words, demo and export.
+- A Claude skill, `mycut-demo`, walks through making a demo video: plan the beats, record in pieces, narrate, polish, export and check.
+- `mycut narrate <file> "passage" "passage"...` speaks one flowing passage per recorded piece and fits each piece to its voice. Spoken lines lose the quiet at both ends, and long pauses inside them are cut to a breath.
+- `mycut screen` shows the app in front as a short numbered text map, including open menus, the desktop and the Dock. Pictures on screen are cut out to files, so an agent looks only at the ones it needs.
+- `mycut screen point|circle|click|drag|type|key|scroll` drives the Mac like a person on a recording: curved glides that slow on arrival, circling to point something out, typing at a human pace, and a hidden Dock brought up on the way.
+- `mycut demo` zooms only the pieces you name (`--zoom 5,7`) and takes any transition (`--join push_left`, or `none`).
+- `mycut export --for whatsapp,twitter,tiktok` also makes a version for each place: WhatsApp at 720p under 16 MB, Twitter at 1080p, TikTok at 1080 by 1920 with the video fitted over a soft blur.
+- The `mycut-demo` skill now has Claude direct each video itself, with a guide to getting around this Mac (`macos.md`).

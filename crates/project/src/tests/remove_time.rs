@@ -7,6 +7,7 @@ fn caption(text: &str, at: i64, len: i64) -> CaptionLine {
         text: text.into(),
         at: secs(at),
         duration: secs(len),
+        words: Vec::new(),
     }
 }
 
@@ -111,4 +112,53 @@ fn removing_time_refuses_bad_lists_and_locked_tracks() {
     );
     assert!(matches!(result, Err(EditError::TrackLocked)));
     assert_eq!(editor.project(), &before);
+}
+
+#[test]
+fn word_times_stay_with_their_words() {
+    let mut e = Editor::new(Project::new(Settings::default()));
+    let line = CaptionLine {
+        words: vec![secs(0), secs(1)],
+        ..caption("Hello there", 2, 3)
+    };
+    let bad = CaptionLine {
+        words: vec![secs(0)],
+        ..caption("Too many words", 6, 2)
+    };
+    let created = e
+        .run(
+            Command::AddCaptions {
+                lines: vec![line, bad],
+                style: TextStyle::plain(""),
+                y: -0.8,
+            },
+            Author::Cli,
+        )
+        .unwrap_or_default();
+    let words = |e: &Editor, n: usize| match &e.project().timeline.overlays[0].clips[n].content {
+        ClipContent::Text(t) => t.word_times().len(),
+        ClipContent::Media { .. } => 99,
+    };
+    assert_eq!(words(&e, 0), 2);
+    assert_eq!(
+        words(&e, 1),
+        0,
+        "times that don't match the words are dropped"
+    );
+    // Changing a word in place keeps the times; adding a word drops them.
+    let first = created[1];
+    let set = |e: &mut Editor, text: &str| {
+        let _ = e.run(
+            Command::SetText {
+                clip: first,
+                text: Some(text.into()),
+                change: TextChange::default(),
+            },
+            Author::Cli,
+        );
+    };
+    set(&mut e, "Hello world");
+    assert_eq!(words(&e, 0), 2);
+    set(&mut e, "Hello there world");
+    assert_eq!(words(&e, 0), 0);
 }

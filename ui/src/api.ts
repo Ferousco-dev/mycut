@@ -34,7 +34,14 @@ export interface TextStyle {
   shadow: number;
   /** "#rrggbbaa"; alpha 00 means no box. */
   background: string;
+  /** When each word is spoken, in ticks of the clip's own time. */
+  words?: number[];
+  /** How the words appear as they're spoken. */
+  animate?: WordStyle;
+  /** "#rrggbbaa" for the spoken word in karaoke. */
+  highlight?: string;
 }
+export type WordStyle = "none" | "karaoke" | "pop";
 export type FilterName = "none" | "mono" | "noir" | "warm" | "cool" | "vivid" | "fade" | "chrome";
 export interface Look {
   brightness: number; contrast: number; saturation: number; warmth: number;

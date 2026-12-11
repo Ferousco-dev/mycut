@@ -52,6 +52,9 @@ struct TextSpec: Decodable {
     let outlineColor: [Double]
     let shadow: Double
     let background: [Double]
+    /// Characters to colour with `highlight`: [start, length] in UTF-16 units.
+    let mark: [Int]?
+    let highlight: [Double]?
 }
 
 func nsColor(_ c: [Double]) -> NSColor {

@@ -9,11 +9,16 @@ use serde_json::{Value, json};
 use crate::Failure;
 use crate::project::run_tool;
 
-pub(crate) fn captions(path: &Path, author: Author) -> Result<Value, Failure> {
+pub(crate) fn captions(path: &Path, whisper: bool, author: Author) -> Result<Value, Failure> {
     let project = file::open(path).map_err(Failure::File)?;
     let cancel = std::sync::atomic::AtomicBool::new(false);
     eprintln!("listening to the sound on this Mac");
-    let words = mycut_media::transcribe(&project, &cancel, |_| {}).map_err(Failure::Export)?;
+    let words = if whisper {
+        mycut_media::transcribe_whisper(&project, &cancel, |_| {})
+    } else {
+        mycut_media::transcribe(&project, &cancel, |_| {})
+    }
+    .map_err(Failure::Export)?;
     let s = &project.settings;
     let lines = mycut_media::lines(&words, if s.width < s.height { 28 } else { 42 });
     if lines.is_empty() {
@@ -190,4 +195,63 @@ pub(crate) fn export(
     })
     .map_err(Failure::Export)?;
     Ok(json!({ "exported": out.display().to_string() }))
+}
+
+/// Makes a version of the export at `made["exported"]` for each place.
+pub(crate) fn publish(mut made: Value, places: &[String]) -> Result<Value, Failure> {
+    if places.is_empty() {
+        return Ok(made);
+    }
+    let platforms = places
+        .iter()
+        .map(|p| {
+            mycut_media::Platform::parse(p).ok_or_else(|| {
+                Failure::Usage(format!(
+                    "{p} isn't a place MyCut knows. Use whatsapp, twitter or tiktok."
+                ))
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let master = PathBuf::from(made["exported"].as_str().unwrap_or_default());
+    let seconds = mycut_media::lengths(std::iter::once(master.as_path()))
+        .map_err(Failure::Export)?
+        .first()
+        .copied()
+        .flatten()
+        .unwrap_or(0.0);
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut versions = serde_json::Map::new();
+    for p in platforms {
+        let stem = master
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Export");
+        let out =
+            mycut_media::free_path(&master.with_file_name(format!("{stem} {}.mp4", p.name())));
+        eprintln!("making the {} version", p.name());
+        let e = mycut_media::encode_for(&master, &out, p, seconds, &cancel, |_| {})
+            .map_err(Failure::Export)?;
+        let mb = std::fs::metadata(&out).map_or(0.0, |m| {
+            #[allow(clippy::cast_precision_loss)]
+            let bytes = m.len() as f64;
+            (bytes / 1_000_000.0 * 10.0).round() / 10.0
+        });
+        let mut note = Vec::new();
+        if seconds > p.longest() {
+            note.push(format!(
+                "It's longer than {}s, the most {} takes.",
+                p.longest(),
+                p.name()
+            ));
+        }
+        if e.video_kbps <= mycut_media::LOWEST_KBPS {
+            note.push("It's long for WhatsApp, so text may look soft. Send it as a document to keep it sharp.".to_owned());
+        }
+        versions.insert(
+            p.name().to_owned(),
+            json!({ "file": out, "megabytes": mb, "size": format!("{}x{}", e.width, e.height), "note": note.join(" ") }),
+        );
+    }
+    made["versions"] = Value::Object(versions);
+    Ok(made)
 }

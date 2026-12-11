@@ -4,18 +4,28 @@
 //! AI tools share one list of actions. Add `--json` for output programs
 //! can read.
 
-use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::Parser;
 use mycut_project::{Author, FileError};
 use mycut_tools::ToolError;
 use serde_json::{Value, json};
 
+mod cmd;
+mod demo;
 mod library;
+mod mcp;
+mod mcp_list;
 mod media;
+mod narrate;
 mod project;
+mod record;
+mod screen;
+mod srt;
+mod voice;
+mod words;
 
+use cmd::{Cmd, Lib};
 use library::library;
 use media::{captions, duck, export, quiet, reverse, sounds};
 use project::{new_project, parse_pairs, run_tool};
@@ -32,147 +42,6 @@ struct Cli {
     json: bool,
     #[command(subcommand)]
     command: Cmd,
-}
-
-#[derive(Subcommand, Debug)]
-enum Cmd {
-    /// Make a new, empty project file.
-    New {
-        file: PathBuf,
-        /// Canvas size, like 1920x1080 or 1080x1920.
-        #[arg(long, default_value = "1920x1080")]
-        size: String,
-        /// Frames per second: 24, 25, 30, 60 or 29.97.
-        #[arg(long, default_value = "30")]
-        fps: String,
-    },
-    /// List the tools, or search them: `mycut tools cut`.
-    Tools { query: Vec<String> },
-    /// Run a tool on a project: `mycut run talk.mycut clip.split clip=4 at=12s`.
-    Run {
-        file: PathBuf,
-        tool: String,
-        /// Arguments as name=value. Values that look like JSON (numbers,
-        /// true, [1,2]) are read as JSON; anything else is text.
-        args: Vec<String>,
-        /// All arguments as one JSON object instead.
-        #[arg(long, conflicts_with = "args")]
-        args_json: Option<String>,
-        /// Run as an AI tool, so its changes can be undone together.
-        #[arg(long = "as", value_name = "NAME")]
-        agent: Option<String>,
-    },
-    /// Show the timeline.
-    Show { file: PathBuf },
-    /// Caption the project's speech with the Mac's own speech recognition.
-    /// Nothing leaves the Mac. The captions land on a new overlay track.
-    Captions {
-        file: PathBuf,
-        /// Run as an AI tool, so its changes can be undone together.
-        #[arg(long = "as", value_name = "NAME")]
-        agent: Option<String>,
-    },
-    /// Find pauses in the main track's sound and cut them out of every
-    /// track in one step. With --dry, only lists them.
-    Quiet {
-        file: PathBuf,
-        /// Quieter than this counts as a pause, in dB (-80 to -10).
-        #[arg(long, default_value_t = -35.0, allow_negative_numbers = true)]
-        floor: f32,
-        /// Shortest pause to cut, in seconds.
-        #[arg(long, default_value_t = 0.6)]
-        min: f64,
-        /// Sound kept each side of a cut, in seconds.
-        #[arg(long, default_value_t = 0.12)]
-        pad: f64,
-        /// List the pauses without cutting.
-        #[arg(long)]
-        dry: bool,
-        /// Run as an AI tool, so its changes can be undone together.
-        #[arg(long = "as", value_name = "NAME")]
-        agent: Option<String>,
-    },
-    /// Play a video clip backwards. Renders a silent reversed copy into
-    /// `MyCut renders` beside the project, then points the clip at it.
-    Reverse {
-        file: PathBuf,
-        clip: u64,
-        /// Run as an AI tool, so its changes can be undone together.
-        #[arg(long = "as", value_name = "NAME")]
-        agent: Option<String>,
-    },
-    /// Lower music while someone talks. Listens to the main track and any
-    /// detached sound for speech, then dips every other sound track.
-    Duck {
-        file: PathBuf,
-        /// How much lower, in dB (-40 to -3).
-        #[arg(long, default_value_t = -12.0, allow_negative_numbers = true)]
-        amount: f32,
-        /// Track ids that hold speech, such as a voiceover track. Without
-        /// it, the main track and any detached sound count as speech.
-        #[arg(long, value_delimiter = ',')]
-        voice: Option<Vec<u64>>,
-        /// Run as an AI tool, so its changes can be undone together.
-        #[arg(long = "as", value_name = "NAME")]
-        agent: Option<String>,
-    },
-    /// Your own sounds in ~/Music/MyCut Sounds: `mycut sounds whoosh`.
-    /// Import one with `mycut run <file> media.import path=<path>
-    /// kind=audio length=<seconds>s`. Missing a sound? Ask the owner to drop
-    /// it in the folder.
-    Sounds {
-        /// Words the file name or folder must hold. Leave out to list all.
-        words: Vec<String>,
-    },
-    /// Open-licence music, sound effects, stickers and film looks.
-    #[command(subcommand)]
-    Library(Lib),
-    /// Export a project to an MP4 video with Apple's video engine.
-    Export {
-        file: PathBuf,
-        /// Where to save it. Defaults to the project's name in ~/Movies/MyCut.
-        #[arg(long)]
-        out: Option<PathBuf>,
-        /// Smaller HEVC file instead of H.264, which plays everywhere.
-        #[arg(long)]
-        hevc: bool,
-        /// Even the sound out to this loudness in LUFS (-14 suits social).
-        #[arg(long, default_value_t = mycut_media::SOCIAL_LOUDNESS, allow_negative_numbers = true)]
-        loudness: f64,
-        /// Leave the sound as mixed instead of evening it out.
-        #[arg(long)]
-        as_mixed: bool,
-    },
-}
-
-#[derive(Subcommand, Debug)]
-enum Lib {
-    /// Search a shelf: `mycut library search music calm piano`.
-    Search {
-        /// music, effects or stickers
-        shelf: String,
-        query: Vec<String>,
-        #[arg(long, default_value_t = 1)]
-        page: usize,
-    },
-    /// Download a search result and import it, with its credit:
-    /// `mycut library add talk.mycut music calm piano --pick 2`.
-    Add {
-        file: PathBuf,
-        shelf: String,
-        query: Vec<String>,
-        /// Which result, counting from 1.
-        #[arg(long, default_value_t = 1)]
-        pick: usize,
-        #[arg(long, default_value_t = 1)]
-        page: usize,
-        #[arg(long = "as", value_name = "NAME")]
-        agent: Option<String>,
-    },
-    /// List the film looks. Use one with `clip.look film=<name>`.
-    Looks,
-    /// Download a film look's colour table (about 1 MB) so exports can use it.
-    Look { name: String },
 }
 
 enum Failure {
@@ -208,6 +77,7 @@ impl Failure {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match dispatch(cli.command) {
+        Ok(Value::Null) => ExitCode::SUCCESS,
         Ok(out) => {
             print(&out, cli.json);
             ExitCode::SUCCESS
@@ -255,10 +125,91 @@ fn dispatch(command: Cmd) -> Result<Value, Failure> {
             hevc,
             loudness,
             as_mixed,
-        } => export(&file, out, hevc, (!as_mixed).then_some(loudness)),
+            places,
+        } => {
+            let made = export(&file, out, hevc, (!as_mixed).then_some(loudness))?;
+            media::publish(made, &places)
+        }
         Cmd::Library(lib) => library(lib),
         Cmd::Sounds { words } => sounds(&words),
-        Cmd::Captions { file, agent } => captions(&file, agent.map_or(Author::Cli, Author::Agent)),
+        Cmd::Record(rec) => record::record(rec),
+        Cmd::Srt { file, out } => srt::srt(&file, out),
+        Cmd::Mcp => mcp::serve(),
+        Cmd::Screen { app, act } => screen::screen(app.as_deref(), act),
+        Cmd::Narrate {
+            file,
+            lines,
+            voice,
+            agent,
+        } => narrate::narrate(
+            &file,
+            &lines,
+            voice.as_deref(),
+            &agent.map_or(Author::Cli, Author::Agent),
+        ),
+        other => dispatch_speech(other),
+    }
+}
+
+/// The commands that speak, listen to or polish the sound and words.
+fn dispatch_speech(command: Cmd) -> Result<Value, Failure> {
+    match command {
+        Cmd::Demo {
+            file,
+            title,
+            whisper,
+            words,
+            dry,
+            agent,
+            zoom,
+            join,
+        } => demo::demo(
+            &file,
+            &demo::DemoJob {
+                title: title.as_deref(),
+                whisper,
+                words: &words,
+                dry,
+                zoom: &zoom,
+                join: &join,
+            },
+            &Author::Agent(agent),
+        ),
+        Cmd::Words {
+            file,
+            whisper,
+            cut,
+            retakes,
+            dry,
+            agent,
+        } => words::words(
+            &file,
+            &words::WordsJob {
+                whisper,
+                cut: cut.as_deref(),
+                retakes,
+                dry,
+            },
+            agent.map_or(Author::Cli, Author::Agent),
+        ),
+        Cmd::Voice {
+            file,
+            text,
+            voice,
+            at,
+            agent,
+        } => voice::voice(
+            &file,
+            &text,
+            voice.as_deref(),
+            at.as_deref(),
+            agent.map_or(Author::Cli, Author::Agent),
+        ),
+        Cmd::Captions {
+            file,
+            whisper,
+            agent,
+        } => captions(&file, whisper, agent.map_or(Author::Cli, Author::Agent)),
         Cmd::Duck {
             file,
             amount,
@@ -288,6 +239,7 @@ fn dispatch(command: Cmd) -> Result<Value, Failure> {
             };
             quiet(&file, q, dry, agent.map_or(Author::Cli, Author::Agent))
         }
+        other => Err(Failure::Usage(format!("{other:?} isn't handled here."))),
     }
 }
 
@@ -314,6 +266,11 @@ fn print(out: &Value, as_json: bool) {
                 words.unwrap_or_default()
             );
         }
+        return;
+    }
+    // Text made to be read as it is, like the screen map.
+    if let Some(text) = out.as_str() {
+        println!("{text}");
         return;
     }
     match serde_json::to_string_pretty(out) {

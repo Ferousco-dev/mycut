@@ -12,8 +12,9 @@ pub use command::{CaptionLine, Command, Created, EditError, TextChange};
 pub use file::FileError;
 pub use keys::{Ease, Key, Keys, MAX_KEYS, Prop, value_at};
 pub use model::{
-    Background, Clip, ClipContent, Credit, FilmLook, Filter, Id, Look, MediaAsset, MediaKind,
-    Project, Rgba, Settings, TextStyle, Timeline, Track, TrackKind, Transform,
+    Background, Clip, ClipContent, Credit, FilmLook, Filter, Id, Look, MAX_WORDS, MediaAsset,
+    MediaKind, Project, Rgba, Settings, TextStyle, Timeline, Track, TrackKind, Transform,
+    WordStyle,
 };
 pub use model::{MAX_MARKERS, MAX_NOTE_CHARS, MAX_TRANSITION, Marker, Transition, TransitionKind};
 

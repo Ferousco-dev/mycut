@@ -152,7 +152,13 @@ func textImage(_ spec: TextSpec) -> CIImage? {
     if spec.shadow > 0 {
         if hasOutline { edge[.shadow] = shadow } else { fill[.shadow] = shadow }
     }
-    let string = NSAttributedString(string: words, attributes: fill)
+    let string = NSMutableAttributedString(string: words, attributes: fill)
+    // The word being spoken, for karaoke captions.
+    if let m = spec.mark, m.count == 2, let h = spec.highlight, h.count == 4 {
+        let length = (words as NSString).length
+        let start = max(0, min(m[0], length))
+        string.addAttribute(.foregroundColor, value: nsColor(h), range: NSRange(location: start, length: max(0, min(m[1], length - start))))
+    }
     let outlined = NSAttributedString(string: words, attributes: edge)
     let hasBox = spec.background[3] > 0
     let pad = spec.size * (0.3 + spec.outline)

@@ -215,7 +215,7 @@ impl Command {
             Self::StyleCaptions { .. } => "Change caption style",
             Self::SetSettings { .. } => "Change project settings",
             Self::AddCaptions { .. } => "Add captions",
-            Self::RemoveTime { .. } => "Remove quiet parts",
+            Self::RemoveTime { .. } => "Cut time",
             Self::SetKey { .. } => "Add keyframe",
             Self::RemoveKey { .. } => "Remove keyframe",
             Self::ClearKeys { .. } => "Clear keyframes",

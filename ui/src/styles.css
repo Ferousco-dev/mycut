@@ -250,6 +250,9 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .canvas video, .canvas img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .canvas .blank { position: absolute; inset: 0; display: grid; place-items: center; color: var(--label-3); font-size: 13px; text-align: center; line-height: 1.5; }
 .overlay-text { position: absolute; left: 50%; top: 50%; font-weight: 700; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); white-space: nowrap; pointer-events: none; }
+.word-pop { animation: word-pop 160ms var(--ease) both; }
+@keyframes word-pop { from { transform: scale(.6); } 70% { transform: scale(1.02); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .word-pop { animation: none; } }
 .asset video, .asset img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .asset .glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--label-2); }
 .asset .glyph svg { width: 22px; height: 22px; }

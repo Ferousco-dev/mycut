@@ -1,6 +1,7 @@
 //! Text styles, placement and looks.
 
 use super::Rgba;
+use mycut_time::MediaTime;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -25,7 +26,48 @@ pub struct TextStyle {
     /// A box behind the words. Fully see-through means no box.
     #[serde(default = "clear")]
     pub background: Rgba,
+    /// When each word of `text` is spoken, in the clip's own time (like
+    /// `source_start`), one per word. Empty when unknown, or when the text
+    /// was edited to a different number of words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<MediaTime>,
+    /// How the words appear as they're spoken.
+    #[serde(default, skip_serializing_if = "WordStyle::is_none")]
+    pub animate: WordStyle,
+    /// Colour of the word being spoken, for karaoke.
+    #[serde(default = "yellow")]
+    pub highlight: Rgba,
 }
+
+/// How caption words appear as they're spoken.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WordStyle {
+    /// The whole line at once.
+    #[default]
+    None,
+    /// The whole line, with words lighting up as they're said.
+    Karaoke,
+    /// One word at a time, each popping in.
+    Pop,
+}
+
+impl WordStyle {
+    pub fn is_none(&self) -> bool {
+        *self == Self::None
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Karaoke => "karaoke",
+            Self::Pop => "pop",
+        }
+    }
+}
+
+/// Most word times one text may hold.
+pub const MAX_WORDS: usize = 400;
 
 const fn yes() -> bool {
     true
@@ -38,6 +80,10 @@ const fn soft_shadow() -> f32 {
 }
 const fn clear() -> Rgba {
     Rgba::CLEAR
+}
+/// Apple's system yellow.
+const fn yellow() -> Rgba {
+    Rgba([255, 214, 10, 255])
 }
 
 /// Largest outline, as a share of the text size.
@@ -56,7 +102,19 @@ impl TextStyle {
             outline_color: Rgba::BLACK,
             shadow: soft_shadow(),
             background: Rgba::CLEAR,
+            words: Vec::new(),
+            animate: WordStyle::None,
+            highlight: yellow(),
         }
+    }
+
+    /// Word times that match the text: one per word, in order, else none.
+    pub fn word_times(&self) -> &[MediaTime] {
+        let fits = !self.words.is_empty()
+            && self.words.len() == self.text.split_whitespace().count()
+            && self.words.windows(2).all(|w| w[0] <= w[1])
+            && self.words.first().is_some_and(|t| *t >= MediaTime::ZERO);
+        if fits { &self.words } else { &[] }
     }
 
     /// Size, outline and shadow are in range.
@@ -66,6 +124,7 @@ impl TextStyle {
             && self.size <= 2000.0
             && (0.0..=MAX_OUTLINE).contains(&self.outline)
             && (0.0..=1.0).contains(&self.shadow)
+            && self.words.len() <= MAX_WORDS
     }
 }
 

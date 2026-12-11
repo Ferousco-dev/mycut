@@ -3,7 +3,9 @@
 use super::clips::insert;
 use super::place::clip_mut;
 use super::{Created, EditError, MAX_TEXT_CHARS};
-use crate::model::{ClipContent, Id, MAX_OUTLINE, Project, Rgba, TextStyle, Track, TrackKind};
+use crate::model::{
+    ClipContent, Id, MAX_OUTLINE, MAX_WORDS, Project, Rgba, TextStyle, Track, TrackKind, WordStyle,
+};
 use mycut_time::MediaTime;
 
 /// Most caption lines one command may add.
@@ -21,6 +23,8 @@ pub struct TextChange {
     pub outline_color: Option<Rgba>,
     pub shadow: Option<f32>,
     pub background: Option<Rgba>,
+    pub animate: Option<WordStyle>,
+    pub highlight: Option<Rgba>,
 }
 
 impl TextChange {
@@ -62,6 +66,8 @@ impl TextChange {
         style.outline_color = self.outline_color.unwrap_or(style.outline_color);
         style.shadow = self.shadow.unwrap_or(style.shadow);
         style.background = self.background.unwrap_or(style.background);
+        style.animate = self.animate.unwrap_or(style.animate);
+        style.highlight = self.highlight.unwrap_or(style.highlight);
     }
 }
 
@@ -71,6 +77,9 @@ pub struct CaptionLine {
     pub text: String,
     pub at: MediaTime,
     pub duration: MediaTime,
+    /// When each word starts, from the line's start. Dropped unless there's
+    /// one per word.
+    pub words: Vec<MediaTime>,
 }
 
 /// Longest font name accepted.
@@ -102,10 +111,18 @@ pub(super) fn add_captions(
         if text.is_empty() || text.chars().count() > MAX_TEXT_CHARS {
             return Err(EditError::BadValue("caption text"));
         }
-        let content = ClipContent::Text(TextStyle {
+        if line.words.len() > MAX_WORDS {
+            return Err(EditError::BadValue("caption words"));
+        }
+        let mut words = TextStyle {
             text: text.to_owned(),
+            words: line.words,
             ..style.clone()
-        });
+        };
+        if words.word_times().is_empty() {
+            words.words.clear();
+        }
+        let content = ClipContent::Text(words);
         let id = insert(
             project,
             track,
@@ -139,6 +156,10 @@ pub(super) fn set_text(
     };
     if let Some(t) = text {
         style.text = t;
+        // Word times only survive an edit that keeps every word in place.
+        if style.word_times().is_empty() {
+            style.words.clear();
+        }
     }
     change.apply(style);
     Ok(())

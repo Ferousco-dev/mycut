@@ -21,6 +21,8 @@ pub struct Line {
     pub text: String,
     pub at: f64,
     pub length: f64,
+    /// When each word starts, in seconds from the line's start.
+    pub words: Vec<f64>,
 }
 
 #[derive(Deserialize)]
@@ -59,10 +61,16 @@ const SHORTEST: f64 = 0.6;
 pub fn lines(words: &[Word], max_chars: usize) -> Vec<Line> {
     let mut out: Vec<Line> = Vec::new();
     let mut text = String::new();
+    let mut starts: Vec<f64> = Vec::new();
     let mut start = 0.0;
     let mut end = 0.0;
     for w in words {
-        let word = w.text.trim();
+        // A word with a space inside would throw the times off by one.
+        let joined = w.text.split_whitespace().collect::<Vec<_>>().join("-");
+        let word = joined.as_str();
+        if word.is_empty() {
+            continue;
+        }
         let breaks = !text.is_empty()
             && (text.chars().count() + 1 + word.chars().count() > max_chars
                 || w.start - end > PAUSE
@@ -73,6 +81,7 @@ pub fn lines(words: &[Word], max_chars: usize) -> Vec<Line> {
                 text: std::mem::take(&mut text),
                 at: start,
                 length: end - start,
+                words: std::mem::take(&mut starts),
             });
         }
         if text.is_empty() {
@@ -81,6 +90,7 @@ pub fn lines(words: &[Word], max_chars: usize) -> Vec<Line> {
             text.push(' ');
         }
         text.push_str(word);
+        starts.push((w.start - start).max(0.0));
         end = w.end;
     }
     if !text.is_empty() {
@@ -88,6 +98,7 @@ pub fn lines(words: &[Word], max_chars: usize) -> Vec<Line> {
             text,
             at: start,
             length: end - start,
+            words: starts,
         });
     }
     // Give short lines time to be read, without running into the next one.

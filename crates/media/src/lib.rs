@@ -16,21 +16,44 @@ use mycut_project::{ClipContent, Credit, FilmLook, MediaKind, Project, Track, Tr
 use mycut_time::MediaTime;
 use serde::Serialize;
 
+mod align;
 mod captions;
 mod peaks;
 mod plan;
+mod publish;
 mod quiet;
+mod record;
 mod reverse;
+mod screen;
 pub(crate) mod sounds;
 mod speech;
+mod transcript;
+mod voice;
+mod whisper;
+mod words;
 
 pub use captions::{Line, Word, lines};
 pub use peaks::{PEAKS_PER_SECOND, peaks};
 pub use plan::{Item, Layer, Look, Plan, Sound, TextSpec};
+pub use publish::{Encoding, LOWEST_KBPS, Platform, encode_for};
 pub use quiet::{Levels, Quiet, loud_spans, quiet_spans};
+pub use record::{
+    MAX_PIECE_SECS, Piece, Running, Target, running as recording_now, start as start_recording,
+    stop as stop_recording, target_arg, targets as record_targets,
+};
 pub use reverse::reverse_copy;
+pub use screen::{
+    Action as ScreenAction, Element as ScreenElement, MAX_TYPE_CHARS, ScreenMap, Spot, act,
+    last_screen, markdown as screen_markdown, read_screen,
+};
+pub use sounds::lengths;
 pub use sounds::{MAX_RESULTS, OwnSound, find as find_sounds, folder as sounds_folder};
 pub use speech::{quiet_parts, speech_parts, voice_and_music};
+pub use transcript::{Phrase, phrases, retakes, word_cuts};
+pub use voice::{
+    FALLBACK_VOICE, MAX_LINE_CHARS, VOICE_FOLDER, default_voice, is_voice_file, speak, tts_dir,
+};
+pub use whisper::{transcribe_whisper, whisper_ready};
 
 /// The helper, compiled by `build.rs`.
 const HELPER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mycut-av"));
@@ -87,9 +110,15 @@ pub fn plan(project: &Project, codec: Codec) -> Result<Plan, ExportError> {
             if track.kind == TrackKind::Main {
                 plan::link_transitions(&track.clips, &mut items);
             }
-            layers.push(Layer {
-                clips: items.into_iter().flatten().collect(),
-            });
+            // Captions whose words appear as they're spoken become one piece per word.
+            let clips = track
+                .clips
+                .iter()
+                .zip(items)
+                .filter_map(|(c, item)| item.map(|i| words::word_items(c, i)))
+                .flatten()
+                .collect();
+            layers.push(Layer { clips });
         }
         sounds(project, track, MediaKind::Video, &mut audio);
     }

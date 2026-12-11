@@ -27,7 +27,7 @@ pub struct Layer {
     pub clips: Vec<Item>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Item {
     /// `video`, `image` or `text`.
     pub kind: &'static str,
@@ -86,7 +86,7 @@ pub(crate) fn link_transitions(clips: &[Clip], items: &mut [Option<Item>]) {
 
 /// Position, size, turn and opacity worked out for every frame of a clip,
 /// so the helper never needs the easing maths.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Motion {
     /// Frames per second of the samples.
     pub fps: f64,
@@ -94,7 +94,7 @@ pub struct Motion {
     pub frames: Vec<[f32; 5]>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Look {
     pub brightness: f64,
     pub contrast: f64,
@@ -108,7 +108,7 @@ pub struct Look {
     pub film_amount: f64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct TextSpec {
     pub text: String,
     pub font: String,
@@ -123,6 +123,10 @@ pub struct TextSpec {
     pub shadow: f64,
     /// Alpha 0 means no box.
     pub background: [f64; 4],
+    /// Characters to colour with `highlight`: start and length in UTF-16
+    /// units, the way the helper counts them.
+    pub mark: Option<[usize; 2]>,
+    pub highlight: Option<[f64; 4]>,
 }
 
 #[derive(Debug, Serialize)]
@@ -224,6 +228,8 @@ pub(crate) fn item(project: &Project, c: &Clip) -> Option<Item> {
                 outline_color: unit(style.outline_color),
                 shadow: f64::from(style.shadow),
                 background: unit(style.background),
+                mark: None,
+                highlight: None,
             };
             ("text", None, Some(spec))
         }
@@ -264,6 +270,6 @@ pub(crate) fn item(project: &Project, c: &Clip) -> Option<Item> {
     })
 }
 
-fn unit(colour: mycut_project::Rgba) -> [f64; 4] {
+pub(crate) fn unit(colour: mycut_project::Rgba) -> [f64; 4] {
     colour.0.map(|v| f64::from(v) / 255.0)
 }

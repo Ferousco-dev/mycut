@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Clip, MediaAsset, Project, Track } from "./api";
 import { fadeAlpha, inApp, lookCss, mainAt, mediaUrl, pose, secs, sourceAt, textCss } from "./api";
+import { spoken } from "./spoken";
 
 function MediaPlayer({ asset, clip, playhead, playing, muted, master, style }: {
   asset: MediaAsset; clip: Clip; playhead: number; playing: boolean; muted: boolean;
@@ -125,7 +126,7 @@ export function Viewer({ project, playhead, playing, selected, master, guides }:
                   transform: `translate(calc(-50% + ${x * 50}cqw), calc(-50% + ${(-y * 50 * height) / width}cqw)) rotate(${rotation_deg}deg) scale(${scale})`,
                   filter: lookCss(c.look, canvasPx) || undefined,
                   opacity: fadeAlpha(c, playhead), outline: c.id === selected ? "1px solid var(--accent)" : "none", outlineOffset: 6,
-                }}>{c.content.text}</div>
+                }}>{spoken(c.content, c, playhead)}</div>
               );
             }
             const a = assetOf(c);

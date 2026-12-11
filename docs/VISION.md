@@ -1,6 +1,6 @@
 # Where MyCut is going
 
-Written 2026-12-11 from the owner's own words. Personal tool for now; it may go open source later.
+Written 2026-12-11 from the owner's own words. Built for the owner's own videos first, and open source under MIT.
 
 ## The main aim
 
@@ -28,20 +28,24 @@ Three examples the owner gave:
 |---|---|---|
 | Tools for every action | Claude edits through the same tools as the buttons, and one undo reverts an AI's whole change | Done (`crates/tools`, `mycut` CLI) |
 | Export | Real MP4 out | Done (AVFoundation, decision 0004) |
-| Captions | Speech to timed captions | Done with Apple's speech recognition. Whisper next, with the owner's model at `~/Desktop/AI Models/ggml-base.bin` |
+| Captions | Speech to timed captions, word by word (karaoke, word-pop), SRT out | Built: Apple's speech recognition, or Whisper (`--whisper`) lined up with the sound |
 | Pause cutting | Removes quiet parts in one step | Done |
 | Open media | Music, sound effects, stickers, film looks | Done (decision 0005) |
-| Voice | Claude writes a line, it's spoken in the owner's cloned voice | Works by hand with Pocket TTS; needs a tool |
+| Voice | Claude writes a line, it's spoken in the owner's cloned voice | Built (`mycut voice`, Pocket TTS, decision 0006) |
+| Edit by transcript | Cut words by number, drop fluffed takes said again | Built (`mycut words --cut`, `--retakes`) |
 | Keyframes | Position, size, rotation, opacity and volume change over time, with easing, plus ready-made arrivals and exits | Built |
 | Speed and ramps | Slow motion, speed ramps, freeze frames, reverse | Built |
 | Sound | Detach sound, J and L cuts, markers, music that dips under speech, -14 LUFS loudness on export, your own sounds folder | Built |
 | Transitions | Ten styles between main-track clips | Built; timing to beats comes with M4 |
-| Screen recording | Record the screen or one window while Claude drives the Mac | To build (Apple ScreenCaptureKit) |
+| Screen recording | Record the screen or one window in pieces while Claude drives the Mac, with zooms that follow the cursor | Built (`mycut record`, `clip.follow`) |
 | Watching a video | Split into scenes, a still from each, the words said, so Claude can choose | To build (frame differences plus captions) |
 | Beat finding | Find beats and hits in music so cuts and effects land on them | To build (from the loudness the helper already measures) |
 | Effects Claude invents | Claude writes a new effect as a WGSL shader with settings; MyCut checks it before it runs (DEV-8) | To build (`crates/effects`) |
 | Scenes made in code | Titles, charts and motion graphics rendered to clips | Later (Remotion or Motion Canvas) |
-| Plans before changes | Claude shows the plan; you approve; it runs as one undo step (AI-5) | Partly done |
+| Plans before changes | Claude shows the plan; you approve; it runs as one undo step (AI-5) | Built for the demo recipe (`mycut demo --dry`, `edit.undo_agent`) |
+| Demo recipe | "Make a video showing how this works": record in pieces, narrate, polish, export | Built (`mycut-demo` skill, `mycut demo`, `mycut mcp`) |
+| Seeing the screen | The app in front as a numbered text map, so Claude drives the Mac without screenshots, moving like a person | Built (`mycut screen`) |
+| Posting | Versions sized for WhatsApp, Twitter and TikTok | Built (`mycut export --for`) |
 
 ## How we build it
 

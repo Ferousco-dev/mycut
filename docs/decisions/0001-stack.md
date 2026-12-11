@@ -8,7 +8,7 @@ Date: 2026-12-10
 - **Core in Rust.** Media, timeline, export, local AI models, the agent and the model downloader.
 - **Desktop shell: Tauri 2.** Uses the Mac's own WebKit view, so the app stays small (tens of MB, not hundreds).
 - **UI in TypeScript, strict mode,** React + Vite inside Tauri.
-- **No Python in the shipped app.**
+- **No Python in the shipped app.** (Since 0006: MyCut may call Python tools the owner installed, as outside programs.)
 - First target: macOS 14+ on Apple Silicon only.
 
 ## Why not the others

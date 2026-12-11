@@ -7,6 +7,7 @@
 
 mod args;
 mod editing;
+mod follow;
 mod keys;
 mod look;
 mod project;
@@ -183,6 +184,7 @@ static TOOLS: [Tool; COUNT] = concat(&[
     editing::CLIPS,
     keys::KEYS,
     timing::TIMING,
+    follow::FOLLOW,
     sound::SOUND,
     look::LOOK,
     text::TEXT,
@@ -195,6 +197,7 @@ const COUNT: usize = project::INFO.len()
     + editing::CLIPS.len()
     + keys::KEYS.len()
     + timing::TIMING.len()
+    + follow::FOLLOW.len()
     + sound::SOUND.len()
     + look::LOOK.len()
     + text::TEXT.len()

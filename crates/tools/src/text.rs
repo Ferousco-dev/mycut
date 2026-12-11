@@ -1,7 +1,7 @@
 //! Text and captions.
 
 use super::{Args, Tool, ToolError, ToolKind, edit, opt, p};
-use mycut_project::{CaptionLine, Command, EditError, Rgba, TextChange, TextStyle};
+use mycut_project::{CaptionLine, Command, EditError, Rgba, TextChange, TextStyle, WordStyle};
 use mycut_time::MediaTime;
 use serde_json::Value;
 
@@ -66,7 +66,7 @@ pub(super) const CAPTIONS: &[Tool] = &[
             p(
                 "lines",
                 "list",
-                "[{text, at, length}] with times in seconds; `mycut captions` makes these from speech",
+                "[{text, at, length, words}] with times in seconds; words (optional) is when each word starts, from the line's start; `mycut captions` makes these from speech",
             ),
             opt(
                 "size",
@@ -91,10 +91,23 @@ pub(super) const CAPTIONS: &[Tool] = &[
                         .and_then(MediaTime::from_secs_f64)
                         .ok_or_else(bad_lines)
                 };
+                let words = match item.get("words") {
+                    None | Some(Value::Null) => Vec::new(),
+                    Some(Value::Array(ws)) => ws
+                        .iter()
+                        .map(|w| {
+                            w.as_f64()
+                                .and_then(MediaTime::from_secs_f64)
+                                .ok_or_else(bad_lines)
+                        })
+                        .collect::<Result<_, _>>()?,
+                    Some(_) => return Err(bad_lines()),
+                };
                 lines.push(CaptionLine {
                     text: text.to_owned(),
                     at: time("at")?,
                     duration: time("length")?,
+                    words,
                 });
             }
             let height = f64::from(e.project().settings.height);
@@ -124,6 +137,9 @@ pub(super) const CAPTIONS: &[Tool] = &[
             "caption box",
             "caption font",
             "caption position",
+            "karaoke",
+            "word by word",
+            "word pop",
         ],
         params: &[
             opt(
@@ -149,6 +165,16 @@ pub(super) const CAPTIONS: &[Tool] = &[
                 "box colour like #000000aa; #00000000 for none",
             ),
             opt("y", "number", "-1 (bottom) to 1 (top)"),
+            opt(
+                "animate",
+                "none|karaoke|pop",
+                "karaoke lights words up as they're said; pop shows one word at a time",
+            ),
+            opt(
+                "highlight",
+                "text",
+                "colour of the spoken word, like #ffd60a",
+            ),
         ],
         run: |e, a, who| {
             let track = match a.opt_id("track")? {
@@ -196,6 +222,13 @@ fn text_change(a: &Args) -> Result<TextChange, ToolError> {
         outline_color: colour(a, "outline_color")?,
         shadow: a.opt_num("shadow")?,
         background: colour(a, "background")?,
+        animate: match a.opt_choice("animate", &["none", "karaoke", "pop"])? {
+            Some("karaoke") => Some(WordStyle::Karaoke),
+            Some("pop") => Some(WordStyle::Pop),
+            Some(_) => Some(WordStyle::None),
+            None => None,
+        },
+        highlight: colour(a, "highlight")?,
     })
 }
 

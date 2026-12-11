@@ -96,6 +96,15 @@ export function CaptionStyle({ style, y, apply }: { style: TextStyle; y: number;
           ))}
         </div>
       </div>
+      {(style.words?.length ?? 0) > 0 && (
+        <div className="row wide"><label>Words</label>
+          <div className="seg" role="group" aria-label="How words appear">
+            {([["All", "none"], ["Karaoke", "karaoke"], ["Pop", "pop"]] as const).map(([label, v]) => (
+              <button key={v} aria-selected={(style.animate ?? "none") === v} onClick={() => apply({ animate: v })}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <TextStyleRows style={style} apply={apply} />
     </>
   );

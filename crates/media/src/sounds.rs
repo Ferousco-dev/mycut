@@ -104,7 +104,7 @@ fn is_sound(path: &Path) -> bool {
 }
 
 /// Lengths in seconds, read by the helper in one go.
-fn lengths<'a>(paths: impl Iterator<Item = &'a Path>) -> Result<Vec<Option<f64>>, ExportError> {
+pub fn lengths<'a>(paths: impl Iterator<Item = &'a Path>) -> Result<Vec<Option<f64>>, ExportError> {
     let paths: Vec<&Path> = paths.collect();
     let tmp = std::env::temp_dir();
     let list = tmp.join(format!("mycut-sounds-{}.txt", std::process::id()));
