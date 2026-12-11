@@ -221,3 +221,26 @@ fn your_sounds_folder_skips_links_hidden_files_and_other_types() {
     assert_eq!(names, vec!["a.WAV", "hits/b.m4a"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn scratch_files_beside_a_written_file_are_removed() {
+    let dir = std::env::temp_dir().join(format!("mycut-scratch-{}", std::process::id()));
+    fs::create_dir_all(&dir).ok();
+    let out = dir.join("clip.mp4");
+    let keep = dir.join("other.mp4.sb-1a2b-Xy");
+    for f in [&out, &dir.join("clip.mp4.sb-2b2f6e45-Boh7gx"), &keep] {
+        fs::write(f, b"x").ok();
+    }
+    remove_scratch(&out);
+    let left: Vec<String> = fs::read_dir(&dir)
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    let _ = fs::remove_dir_all(&dir);
+    let mut left = left;
+    left.sort();
+    assert_eq!(left, ["clip.mp4", "other.mp4.sb-1a2b-Xy"]);
+}

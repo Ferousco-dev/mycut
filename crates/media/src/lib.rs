@@ -20,6 +20,7 @@ mod align;
 mod captions;
 mod peaks;
 mod plan;
+mod proxy;
 mod publish;
 mod quiet;
 mod record;
@@ -35,6 +36,7 @@ mod words;
 pub use captions::{Line, Word, lines};
 pub use peaks::{PEAKS_PER_SECOND, peaks};
 pub use plan::{Item, Layer, Look, Plan, Sound, TextSpec};
+pub use proxy::{PREVIEW_SIDE, preview_copy};
 pub use publish::{Encoding, LOWEST_KBPS, Platform, encode_for};
 pub use quiet::{Levels, Quiet, loud_spans, quiet_spans};
 pub use record::{
@@ -371,6 +373,7 @@ fn run_helper(
         }
     }
     let status = child.wait()?;
+    remove_scratch(out);
     match failure {
         Some(err) => Err(err),
         None if finished && status.success() => Ok(()),
@@ -378,6 +381,23 @@ fn run_helper(
             code: "export_failed".into(),
             message: "The export stopped without finishing.".into(),
         }),
+    }
+}
+
+/// Deletes the scratch files Apple's video writer leaves beside a file it wrote
+/// (`clip.mp4.sb-1a2b3c-Xy9z`), which it never cleans up itself.
+fn remove_scratch(out: &Path) {
+    let (Some(dir), Some(name)) = (out.parent(), out.file_name()) else {
+        return;
+    };
+    let prefix = format!("{}.sb-", name.to_string_lossy());
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&prefix) {
+            let _ = fs::remove_file(entry.path());
+        }
     }
 }
 

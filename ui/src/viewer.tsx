@@ -2,7 +2,12 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Clip, MediaAsset, Project, Track } from "./api";
-import { fadeAlpha, inApp, lookCss, mainAt, mediaUrl, pose, secs, sourceAt, textCss } from "./api";
+import type { Fx } from "./keys";
+
+/** How early the next clip starts loading, in seconds. */
+const PRELOAD_SECONDS = 1.5;
+import { fadeAlpha, inApp, lookCss, mainAt, mediaUrl, pose, secs, sourceAt, textCss, ticks } from "./api";
+import { previewOf, usePlayUrl } from "./preview";
 import { spoken } from "./spoken";
 
 function MediaPlayer({ asset, clip, playhead, playing, muted, master, style }: {
@@ -11,6 +16,7 @@ function MediaPlayer({ asset, clip, playhead, playing, muted, master, style }: {
   style?: React.CSSProperties;
 }) {
   const ref = useRef<HTMLVideoElement & HTMLAudioElement>(null);
+  const src = usePlayUrl(asset);
   useEffect(() => {
     const el = ref.current;
     if (!master || !el) return;
@@ -34,12 +40,12 @@ function MediaPlayer({ asset, clip, playhead, playing, muted, master, style }: {
     // While playing, only jump if far off (a new clip, or a seek by hand).
     if (Math.abs(el.currentTime - want) > (master ? 1 : 0.3)) el.currentTime = want;
     if (el.paused) void el.play().catch(() => undefined);
-  }, [want, playing, muted, gain, master, rate]);
+  }, [want, playing, muted, gain, master, rate, src]);
   // A sound clip plays only sound, even from a video file (detached sound).
   if (asset.kind === "audio" || (clip.content.type === "media" && clip.content.kind === "audio")) {
-    return <audio ref={ref} src={mediaUrl(asset.path)} preload="auto" />;
+    return <audio ref={ref} src={src} preload="auto" />;
   }
-  return <video ref={ref} src={mediaUrl(asset.path)} preload="auto" playsInline style={style} />;
+  return <video ref={ref} src={src} preload="auto" playsInline style={style} />;
 }
 
 /** How a clip sits on the canvas: position, size, turn, look and fade. */
@@ -80,38 +86,51 @@ export function Viewer({ project, playhead, playing, selected, master, guides }:
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // Start the light copies as soon as the project opens, so they're ready to play.
+  useEffect(() => {
+    if (!inApp) return;
+    for (const m of project.media) if (m.kind === "video") void previewOf(m);
+  }, [project.media]);
   const live = (t: Track) => t.clips.find((c) => c.start <= playhead && playhead < c.start + c.duration);
   const assetOf = (c: Clip) => c.content.type === "media" ? project.media.find((m) => c.content.type === "media" && m.id === c.content.media) : undefined;
   const main = project.timeline.main.hidden ? undefined : live(project.timeline.main);
   const { width, height } = project.settings;
   const vignette = (c: Clip) => c.look.vignette > 0 && <div className="vignette" style={{ opacity: c.look.vignette * fadeAlpha(c, playhead) }} />;
+  const shown = mainAt(project.timeline.main.hidden ? [] : project.timeline.main.clips, playhead);
+  // The next clip loads, paused on its first frame, a little before it plays,
+  // so a cut doesn't wait for a cold video to start.
+  const next = playing && inApp ? project.timeline.main.clips.filter((c) =>
+    c.start > playhead && c.start - playhead < ticks(PRELOAD_SECONDS) && !shown.some((s) => s.clip.id === c.id)).slice(0, 1) : [];
+  const mainLayer = (c: Clip, fx: Fx | null | undefined, inside: boolean, early: boolean) => {
+    const a = assetOf(c);
+    const t = early ? c.start : playhead;
+    // Across a transition both clips draw, moved and faded the same way as the export.
+    const wrap: React.CSSProperties = early ? { opacity: 0 } : fx ? {
+      opacity: fx.alpha,
+      transform: fx.dx !== 0 || fx.scale !== 1 ? `translateX(${fx.dx * 100}%) scale(${fx.scale})` : undefined,
+      clipPath: fx.visible ? `inset(0 ${(1 - fx.visible[1]) * 100}% 0 ${fx.visible[0] * 100}%)` : undefined,
+    } : {};
+    // The same shape whether early or playing, so the video element carries over.
+    return (
+      <Fragment key={c.id}>
+        {fx?.under && <div className="tlayer" style={{ background: fx.under }} />}
+        <div className="tlayer" style={wrap}>
+          {a && inApp && a.kind === "image" && <img src={mediaUrl(a.path)} alt="" style={layerStyle(c, t, canvasPx)} />}
+          {a && inApp && a.kind === "video" && (
+            <MediaPlayer asset={a} clip={c} playhead={t} playing={playing && !early}
+              muted={early || project.timeline.main.muted || !inside} master={inside ? master : undefined} style={layerStyle(c, t, canvasPx)} />
+          )}
+          {!inApp && <div className={`frame f${(c.id % 6) + 1}`} style={layerStyle(c, t, canvasPx)} />}
+          {!early && vignette(c)}
+        </div>
+      </Fragment>
+    );
+  };
   return (
     <main className="viewer">
       <div className="stage">
         <div className="canvas" ref={canvasRef} style={{ aspectRatio: `${width} / ${height}`, width: `min(100cqw, calc(100cqh * ${width / height}))`, height: "auto" }}>
-          {mainAt(project.timeline.main.hidden ? [] : project.timeline.main.clips, playhead).map(({ clip: c, fx, inside }) => {
-            const a = assetOf(c);
-            // Across a transition both clips draw, moved and faded the same way as the export.
-            const wrap: React.CSSProperties = fx ? {
-              opacity: fx.alpha,
-              transform: fx.dx !== 0 || fx.scale !== 1 ? `translateX(${fx.dx * 100}%) scale(${fx.scale})` : undefined,
-              clipPath: fx.visible ? `inset(0 ${(1 - fx.visible[1]) * 100}% 0 ${fx.visible[0] * 100}%)` : undefined,
-            } : {};
-            return (
-              <Fragment key={c.id}>
-                {fx?.under && <div className="tlayer" style={{ background: fx.under }} />}
-                <div className="tlayer" style={wrap}>
-                  {a && inApp && a.kind === "image" && <img src={mediaUrl(a.path)} alt="" style={layerStyle(c, playhead, canvasPx)} />}
-                  {a && inApp && a.kind === "video" && (
-                    <MediaPlayer asset={a} clip={c} playhead={playhead} playing={playing}
-                      muted={project.timeline.main.muted || !inside} master={inside ? master : undefined} style={layerStyle(c, playhead, canvasPx)} />
-                  )}
-                  {!inApp && <div className={`frame f${(c.id % 6) + 1}`} style={layerStyle(c, playhead, canvasPx)} />}
-                  {vignette(c)}
-                </div>
-              </Fragment>
-            );
-          })}
+          {[...shown.map(({ clip: c, fx, inside }) => mainLayer(c, fx, inside, false)), ...next.map((c) => mainLayer(c, undefined, false, true))]}
           {!main && <div className="blank">{project.timeline.main.clips.length === 0 ? <>Drop videos on the window,<br />then press + to add them here.</> : project.timeline.main.hidden ? "The main track is hidden" : "End of the video"}</div>}
           {project.timeline.overlays.filter((t) => !t.hidden).map((t) => {
             const c = live(t);

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Smoother playback in the editor. Big videos (Retina screen recordings, about 3600 by 2300) now play from a light 1280-wide copy the app makes once and keeps in the cache; export still reads the originals. The next clip loads just before a cut, and the timeline and library no longer redraw on every frame.
+- AVFoundation's leftover `.sb-…` scratch files are deleted after every export, platform version and preview copy.
 - Opened the project up under MIT. The README now starts with a demo Claude made on its own with MyCut, then how to set up, run the app and use the CLI.
 - The app now builds from any folder; the build step finds the screens through git.
 - Split the MCP tool list into its own file to keep files under 500 lines.

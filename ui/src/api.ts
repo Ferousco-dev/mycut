@@ -120,6 +120,8 @@ export const api = {
   /** Renders a silent reversed copy of a video clip and plays that instead. */
   /** How loud a media file is every 10 ms, 0 to 255, for drawing its wave. */
   peaks: (media: number) => invoke<ArrayBuffer>("peaks", { media }).then((b) => new Uint8Array(b)),
+  /** The file the viewer plays for a video: a light copy when the original is big. */
+  previewFile: (media: number) => invoke<string>("preview_file", { media }),
   reverseClip: (clip: number) => invoke<{ state: Snapshot }>("reverse_clip", { clip }),
   /** Lowers music on sound tracks while someone talks. */
   duckMusic: () => invoke<{ talk: number; state: Snapshot }>("duck_music"),
