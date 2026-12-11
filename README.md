@@ -3,7 +3,7 @@
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black">
-  <img alt="FFmpeg" src="https://img.shields.io/badge/FFmpeg-LGPL-007808?logo=ffmpeg&logoColor=white">
+  <img alt="AVFoundation" src="https://img.shields.io/badge/Export-AVFoundation-555555?logo=apple&logoColor=white">
   <img alt="macOS Apple Silicon" src="https://img.shields.io/badge/macOS-Apple_Silicon-000000?logo=apple&logoColor=white">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
@@ -16,7 +16,7 @@ Captions and voiceovers run on your own Mac, and MyCut never uploads your videos
 
 It's my personal tool, built for my own videos. It isn't released or shared.
 
-> **Status:** early. The engine core (time, timeline, commands, undo) works and is tested. No screens yet.
+> **Status:** early. The engine, the tool list, the `mycut` command and a first Mac app work. No export or AI models yet.
 
 ## What it does
 
@@ -57,17 +57,29 @@ Details: **[docs/decisions/0002-cli-agents-templates.md](docs/decisions/0002-cli
 
 ## Quick start
 
-You need Rust (and later Node and pnpm for the screens).
+You need Rust, Node and pnpm.
 
 ```bash
 git config core.hooksPath .githooks   # turn on the git hooks once
-cargo test --workspace                # run the tests
-sh scripts/check.sh                   # every check, same as before a push
+pnpm -C ui install                    # the screens' packages
+ui/node_modules/.bin/tauri build --debug --bundles app
+open target/debug/bundle/macos/MyCut.app
 ```
+
+The app opens `~/Movies/MyCut/Untitled.mycut` and saves after every change. Drop videos, audio or photos on the window to import them.
+
+Edit the same project from the terminal, or let Claude Code do it:
+
+```bash
+cargo run -p mycut-cli -- tools cut
+cargo run -p mycut-cli -- run ~/Movies/MyCut/Untitled.mycut text.add text="Hello" at=2s --as "Claude Code"
+```
+
+The open window picks up the change within a second. `sh scripts/check.sh` runs every check, the same as before a push.
 
 ## How it's built
 
-One app, one repo. **Rust** does the heavy work (video, export, the models and the agent), **Tauri** turns it into a small Mac app, and **React with strict TypeScript** draws the screens. **FFmpeg** handles video. Captions use **whisper.cpp**, voiceovers use the **Kokoro** voice model, and the agent runs on **llama.cpp**, all on your Mac's GPU.
+One app, one repo. **Rust** does the heavy work (video, export, the models and the agent), **Tauri** turns it into a small Mac app, and **React with strict TypeScript** draws the screens. **Apple's AVFoundation** exports the video on the Mac's hardware. Captions use **whisper.cpp**, voiceovers use the **Kokoro** voice model, and the agent runs on **llama.cpp**, all on your Mac's GPU.
 
 Every edit is a command. The buttons, the CLI and AI tools send the same ones, so an AI can only do what you could do yourself.
 

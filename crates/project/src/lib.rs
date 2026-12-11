@@ -4,32 +4,48 @@
 //! and each one records who made it: you, the CLI, or an AI tool.
 
 mod command;
+pub mod file;
 mod model;
 
-pub use command::{Command, Created, EditError};
+pub use command::{CaptionLine, Command, Created, EditError, TextChange};
+pub use file::FileError;
 pub use model::{
-    Background, Clip, ClipContent, Id, MediaAsset, MediaKind, Project, Rgba, Settings, TextStyle,
-    Timeline, Track, TrackKind, Transform,
+    Background, Clip, ClipContent, Credit, FilmLook, Filter, Id, Look, MediaAsset, MediaKind,
+    Project, Rgba, Settings, TextStyle, Timeline, Track, TrackKind, Transform,
 };
 
+use serde::{Deserialize, Serialize};
+
 /// Who made a change. AI tools give their own name, like "Claude Code".
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Author {
     User,
     Cli,
     Agent(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Change {
-    pub label: &'static str,
+    pub label: String,
     pub author: Author,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 struct Entry {
     change: Change,
     before: Project,
+}
+
+/// Undo steps kept. Older ones drop off.
+pub const MAX_UNDO: usize = 200;
+
+/// The undo and redo stacks, saved next to a project so the CLI can undo
+/// across separate runs.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct History {
+    undo: Vec<Entry>,
+    redo: Vec<(Entry, Project)>,
 }
 
 /// Holds a project and its undo history.
@@ -49,6 +65,42 @@ impl Editor {
         }
     }
 
+    /// Rebuilds an editor from a saved project and history. A history
+    /// with a project that fails the file checks is dropped, not trusted.
+    pub fn with_history(project: Project, history: History) -> Self {
+        let sound = history
+            .undo
+            .iter()
+            .map(|e| &e.before)
+            .chain(
+                history
+                    .redo
+                    .iter()
+                    .flat_map(|(e, after)| [&e.before, after]),
+            )
+            .all(|p| file::validate(p).is_ok());
+        let (undo, redo) = if sound {
+            (history.undo, history.redo)
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        Self {
+            project,
+            undo,
+            redo,
+        }
+    }
+
+    pub fn into_parts(self) -> (Project, History) {
+        (
+            self.project,
+            History {
+                undo: self.undo,
+                redo: self.redo,
+            },
+        )
+    }
+
     pub fn project(&self) -> &Project {
         &self.project
     }
@@ -60,9 +112,15 @@ impl Editor {
         let created = command::apply(&mut next, command)?;
         let before = std::mem::replace(&mut self.project, next);
         self.undo.push(Entry {
-            change: Change { label, author },
+            change: Change {
+                label: label.to_owned(),
+                author,
+            },
             before,
         });
+        if self.undo.len() > MAX_UNDO {
+            self.undo.remove(0);
+        }
         self.redo.clear();
         Ok(created)
     }

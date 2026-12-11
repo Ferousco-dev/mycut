@@ -4,3 +4,8 @@
 .env.*
 !.env.example
 .claude/settings.local.json
+
+node_modules/
+ui/dist/
+app/gen/
+*.mycut.history

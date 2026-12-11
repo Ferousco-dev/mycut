@@ -1,0 +1,23 @@
+[package]
+name = "mycut-app"
+description = "The MyCut Mac app: a Tauri window around the React screens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+mycut-project = { path = "../crates/project" }
+mycut-time = { path = "../crates/time" }
+mycut-tools = { path = "../crates/tools" }
+mycut-media = { path = "../crates/media" }
+mycut-library = { path = "../crates/library" }
+
+[lints]
+workspace = true

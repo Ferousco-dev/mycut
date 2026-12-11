@@ -15,7 +15,8 @@ Read `RULE.md` before working. Architecture: `docs/ARCHITECTURE.md`. Decisions: 
 - `crates/tools` tool registry (every action, its words, schema)
 - `crates/templates` template format, check, apply
 - `crates/effects` effect packages (WGSL + params)
-- `crates/media` FFmpeg: probe, decode, thumbnails, export
+- `crates/media` export with Apple's AVFoundation via the Swift helper `mycut-av` (decision 0004)
+- `crates/library` open music, sound effects, stickers and film looks (decision 0005, PLT-2, PLT-7)
 - `crates/ai` whisper.cpp, ONNX (TTS), llama.cpp
 - `crates/agent` request to commands
 - `crates/models` catalog, downloads, hashes
@@ -24,7 +25,8 @@ Read `RULE.md` before working. Architecture: `docs/ARCHITECTURE.md`. Decisions: 
 ## Commands
 - `sh scripts/check.sh` runs fmt, clippy (pedantic, no unwrap/expect/panic), tests and banned patterns, offline. The pre-push hook runs it.
 - Hooks live in `.githooks` (`git config core.hooksPath .githooks`).
-- Later: `pnpm -C ui typecheck`, `pnpm tauri dev`.
+- `pnpm -C ui dev` previews the screens in a browser with sample data. `pnpm -C ui tauri dev -c ../app/tauri.conf.json` runs the Mac app.
+- `cargo run -p mycut-cli -- tools` lists every tool; `mycut run <file> <tool> name=value` edits a project file. The app watches the same file.
 
 Personal tool, never released. Design: `docs/DESIGN.md`.
 
@@ -33,4 +35,4 @@ Personal tool, never released. Design: `docs/DESIGN.md`.
 - No Python in the shipped app. Templates never contain code (DEV-4).
 - OpenCut notes: `docs/research/opencut.md`.
 - The owner has limited internet data: ask before downloads over ~50 MB (PLT-3). Model files are GBs.
-- FFmpeg must be an LGPL build. Don't copy GPL code from Shotcut, Kdenlive or Olive.
+- Export is AVFoundation, not FFmpeg (decision 0004). Building needs Xcode's `swiftc`. Don't copy GPL code from Shotcut, Kdenlive or Olive.

@@ -9,7 +9,21 @@ use std::ops::{Add, Sub};
 
 pub const TICKS_PER_SECOND: i64 = 120_000;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// Saved as a plain number of ticks.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+)]
+#[serde(transparent)]
 pub struct MediaTime(i64);
 
 impl MediaTime {
@@ -159,7 +173,9 @@ impl fmt::Display for MediaTime {
 }
 
 /// Frames per second as a fraction, so 29.97 is exactly 30000/1001.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// Saved as `{"num": 30000, "den": 1001}`. Loading refuses zeros.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "RawFrameRate")]
 pub struct FrameRate {
     num: u32,
     den: u32,
@@ -194,6 +210,20 @@ impl FrameRate {
     /// Frames per timecode second: 30 for 29.97.
     fn whole_fps(self) -> i64 {
         i64::from(self.num.div_ceil(self.den))
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct RawFrameRate {
+    num: u32,
+    den: u32,
+}
+
+impl TryFrom<RawFrameRate> for FrameRate {
+    type Error = &'static str;
+
+    fn try_from(raw: RawFrameRate) -> Result<Self, Self::Error> {
+        Self::new(raw.num, raw.den).ok_or("frame rate needs a number above zero on both sides")
     }
 }
 

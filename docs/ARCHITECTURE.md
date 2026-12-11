@@ -25,7 +25,7 @@ mycut/
     tools/              the tool registry: every action, its words and schema
     templates/          template format, checks, apply
     effects/            effect, transition and text animation packages (WGSL)
-    media/              probe, decode, thumbnails, waveforms, export (FFmpeg)
+    media/              export through AVFoundation (Swift helper, decision 0004)
     ai/                 speech to text, text to speech, local language model
     agent/              turns a request into a list of commands, asks to apply
     models/             model catalog, downloads, checksum checks, storage
@@ -43,7 +43,7 @@ Rule: `project` depends on nothing else here. `agent` talks to `project` only th
 - Types are shared with the UI by generating TS types from Rust (ts-rs or similar, needs approval).
 
 ### Media (`crates/media`)
-- **FFmpeg** for probe, decode, thumbnails, waveforms and export. Start by bundling the FFmpeg command line tool (LGPL build) as a Tauri sidecar. Simple and reliable. Move to library bindings only if we need to.
+- **AVFoundation and Core Image** for export (decision 0004): a small Swift helper built into the app draws and encodes on the Mac's hardware. No FFmpeg download.
 - Export uses VideoToolbox (the Mac hardware encoder) for H.264/HEVC.
 
 ### Preview and render (`crates/compositor`)
@@ -62,7 +62,7 @@ Rule: `project` depends on nothing else here. `agent` talks to `project` only th
 ### Local AI (`crates/ai`)
 | Job | Engine | Starting model | Rough download |
 |---|---|---|---|
-| Speech to text (captions, transcript edit) | whisper.cpp, Metal | Whisper base, then large-v3-turbo | ~150 MB / ~1.6 GB |
+| Speech to text (captions, transcript edit) | macOS SpeechTranscriber (decision 0004); whisper.cpp only if a language needs it | built into macOS | 0 |
 | Text to speech (voiceover) | ONNX Runtime | Kokoro 82M | ~100 to 330 MB |
 | Agent brain | llama.cpp, Metal | small instruct model, 3 to 4B, 4-bit | ~2 to 3 GB |
 | Silence and scene detection | FFmpeg filters | none | 0 |

@@ -18,3 +18,32 @@
 - Built a clickable CapCut-style editor mockup (design/mockup/editor.html) with the darkroom look: library, player, inspector, toolbar, timeline, AI plan banner, change history and a Cmd+K tool search. Fonts and icons come from files already on the Mac.
 - Switched the mockup's accent to Apple system blue and added Apple-style spring motion, using the same curves and timings as stokk.
 - Restyled the mockup as a native Mac app (macOS dark appearance, SF Pro, source-list sidebar, inspector, Spotlight-style command bar) and added rule UI-M1.
+- Projects save and open as JSON. Opening checks every timeline rule, so a hand-edited or AI-written file can't break the editor. Saves are atomic, and undo history is kept next to the project.
+- New tool registry (crates/tools) with 16 tools, each with the words people use for it, and search that ranks by them.
+- New `mycut` command: make a project, list and search tools, run any tool on a project file, mark changes as an AI's with `--as`.
+- First Mac app (Tauri 2 + React): sidebar library, media grid, viewer, inspector, timeline, Cmd+K tool search, undo, split, delete, track lock/mute/hide. It autosaves and picks up edits made from the terminal. The web view can only import files you drop on the window.
+- Checks now typecheck the screens and ban `any`, `@ts-ignore` and raw HTML in them.
+- Panel edges can be dragged: sidebar, library, inspector and timeline height. Sizes are remembered; double-click an edge to reset it. Arrow keys work on a focused edge.
+- Drag a clip's start or end on the timeline to trim it, snapped to whole frames.
+- Playback no longer stutters: the playing video now drives the playhead instead of being pulled back to a separate timer (UI-M2).
+- Click a video or sound in the library to preview it, drag the start and end handles (or press I and O), then add just that part to the timeline. The + button still adds all of it.
+- Export works: H.264 or HEVC MP4 to Movies › MyCut, with progress, Stop and Show in Finder. It uses Apple's video engine through a small built-in Swift helper, so nothing to download (decision 0004). `mycut export` does the same from the terminal.
+- Every button now does something. The sidebar button hides the sidebar (⌃⌘S), the zoom icons zoom (⌘= and ⌘−), and inspector sections fold.
+- New library pages: Adjust (brightness, contrast, saturation, warmth), Filters (8 looks), Effects (blur, vignette), Transitions (fade in, fade out, dip to black), Stickers (place photos and PNGs on top), Captions (add a caption line), Templates (save a clip's look and reuse it).
+- The inspector edits text (words, font, size, colour), start time, length, fades, and the project's canvas size and frame rate.
+- Drag clips on the timeline to move them, or onto another track.
+- The viewer shows looks, fades, position and photo or video overlays as you edit.
+- New tools for the terminal and Claude Code: clip.look, clip.fade, transition.dip, text.set, project.set.
+- Automatic captions: Captions › Caption the speech listens to the timeline on this Mac (nothing is sent anywhere, nothing to download) and adds timed lines on a new track. One ⌘Z removes them all. `mycut captions <file>` does the same from the terminal, and the `captions.add` tool takes ready-made lines.
+- Fixed: the caption and sticker tiles were squashed to a sliver.
+- Caption style: click any caption and the inspector on the right styles every caption at once. Four ready looks (Clean, Boxed, Pop, Quiet), place (top, middle, bottom), font, size, colour, bold, capitals, outline and its colour, shadow, and a background box with its colour. One ⌘Z undoes the change. New captions start bold white with a thin dark outline.
+- Titles get the same outline, shadow, box, bold and capitals settings in the Text inspector.
+- New tool `captions.style`; `text.set` takes the new style options.
+- Audio now finds music (Jamendo) and sound effects (Freesound) online through Openverse: search, listen, and add at the playhead. Only licences free for any use.
+- Stickers now searches about 4,000 OpenMoji stickers and places one with a click.
+- Filters has 14 film looks (Portra, Kodachrome, Ektachrome, Elite) from CC0 colour tables, with a strength slider. Each downloads once, about 1 MB.
+- Every online file keeps its credit. The inspector shows it, and exports write "<name> credits.txt" beside the video.
+- Terminal: `mycut library search|add|looks|look`, and `clip.look film=portra_400`.
+- Cut pauses: one button on the timeline finds quiet stretches in the main track's sound and takes them out of every track at once, so captions stay in sync. One undo brings them back. Terminal: `mycut quiet <file>` (`--dry` to only list, `--floor`, `--min`, `--pad`). Idea from capcut-cli (MIT); MyCut measures with Apple's audio reader, not FFmpeg.
+- New tool `time.remove ranges="2s-4s, 10s-15s"` for agents.
+- Safe-zone guide in the viewer: shows what Reels-style app buttons cover on vertical videos (14% top, 35% bottom, 6% sides), and a 5% edge on other shapes.

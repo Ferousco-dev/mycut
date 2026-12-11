@@ -106,6 +106,7 @@ MyCut is a local desktop app with no server and no accounts yet. The web and ser
 - Accessible: real buttons and labels, keyboard support, visible focus, enough contrast.
 - Text never breaks in the middle of a word, a code name or a number.
 - **UI-M1** (MyCut) The editor follows Apple's macOS design rules and should look like a native Mac app. Here that beats the global design rules: SF Pro instead of Satoshi, and macOS materials (blur) only where macOS uses them. Hugeicons stay, because SF Symbols are licensed for native Apple UI only.
+- **UI-M2** (MyCut) During playback the video on screen is the clock: the playhead follows it. Never seek a playing video to chase a separate timer; each seek is a visible stutter.
 
 ## Testing and done
 
@@ -119,7 +120,7 @@ MyCut is a local desktop app with no server and no accounts yet. The web and ser
 
 - ARC-1: Every change to a project is a command in `crates/project`. The UI and the agent use the same commands. No other code edits a project.
 - ARC-2: `crates/project` depends on no other MyCut crate except `crates/time`.
-- ARC-3: The UI never reads files, runs FFmpeg or loads models. It calls Tauri commands.
+- ARC-3: The UI never reads files, runs the export helper or loads models. It calls Tauri commands.
 - ARC-4: Rust and TypeScript share types generated from Rust. Never hand-copy a type across.
 - ARC-5: The `.mycut` file format is versioned. Changing it needs a migration step and a test that opens the old version.
 - ARC-6: Unsafe Rust needs a comment saying why it is sound, and a review.
@@ -137,7 +138,8 @@ MyCut is a local desktop app with no server and no accounts yet. The web and ser
 ## MyCut: platform and data (PLT)
 
 - PLT-1: First target is macOS 14+ on Apple Silicon. Don't add Intel or Windows code paths yet.
-- PLT-2: Network calls only to an allowlist: the model hosts and the update server.
+- PLT-2: Network calls only to an allowlist: the model hosts, the update server, and the open media hosts in `crates/library` (`HOSTS`: Openverse, Jamendo and Freesound files, GitHub raw for OpenMoji and the CC0 film looks). Downloads are https only, follow no redirects, and fetch only files a search returned. Pinned versions for OpenMoji (15.1.0) and the film looks (a fixed commit).
+- PLT-7: Media found online is limited to licences that allow any use (CC0, CC BY, CC BY-SA). Every file keeps its credit in the project, and an export that uses one writes "<name> credits.txt" beside the video.
 - PLT-3: The owner's internet data is limited. Ask before any download or install over about 50 MB, and say the size.
 - PLT-4: Never change or delete a user's media files. MyCut links to them and writes only its own files.
 - PLT-5: Code copied from MIT, BSD or Apache projects (like OpenCut) keeps its copyright notice in `THIRD_PARTY_NOTICES.md`. GPL code is never copied.
