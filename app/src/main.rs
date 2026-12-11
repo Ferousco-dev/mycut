@@ -22,10 +22,12 @@ use tauri::{AppHandle, DragDropEvent, Emitter, Manager, State, WindowEvent};
 
 mod export;
 mod library;
+mod preview;
 mod sound;
 
 use export::{cancel_export, export, reveal};
 use library::{film_look, library_add, library_search};
+use preview::preview_file;
 use sound::{captions, cut_pauses, duck_music, peaks, reverse_clip};
 
 struct Session {
@@ -260,6 +262,7 @@ fn main() {
             reverse_clip,
             duck_music,
             peaks,
+            preview_file,
             library_add,
             film_look,
             cancel_export,

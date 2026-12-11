@@ -36,4 +36,5 @@ Open source (MIT), built for the owner's own videos first. Design: `docs/DESIGN.
 - No Python inside MyCut. It may call tools the owner installed (Pocket TTS, whisper-cli) as outside programs (decision 0006). Templates never contain code (DEV-4).
 - OpenCut notes: `docs/research/opencut.md`.
 - The owner has limited internet data: ask before downloads over ~50 MB (PLT-3). Model files are GBs.
+- The viewer plays light preview copies of big videos (`crates/media/src/proxy.rs`, cached in `~/Library/Caches/dev.feranmi.mycut/previews`); export always reads the original. Anything drawn every frame during playback must not redraw the timeline or library.
 - Export is AVFoundation, not FFmpeg (decision 0004). Building needs Xcode's `swiftc`. Don't copy GPL code from Shotcut, Kdenlive or Olive.

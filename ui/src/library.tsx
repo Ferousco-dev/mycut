@@ -8,6 +8,7 @@ import { Icon } from "./controls";
 import { Panel } from "./panels";
 import type { PanelProps } from "./panels";
 import { OnlineSearch } from "./online";
+import { VideoThumb } from "./preview";
 
 export const LIBRARIES: { group: string; items: { id: string; label: string; icon: string }[] }[] = [
   { group: "Library", items: [
@@ -72,7 +73,7 @@ export function Browser(props: {
                 onClick={() => { if (m.kind !== "image") props.onOpen(m); }}
                 onKeyDown={(e) => { if (e.key === "Enter" && m.kind !== "image") props.onOpen(m); }}
                 onDoubleClick={() => { if (m.kind === "image") void props.onAddMedia(m); }}>
-                {m.kind === "video" && inApp && <video src={`${mediaUrl(m.path)}#t=1`} preload="metadata" muted />}
+                {m.kind === "video" && inApp && <VideoThumb asset={m} />}
                 {m.kind === "image" && inApp && <img src={mediaUrl(m.path)} alt="" />}
                 {(m.kind === "audio" || !inApp) && <span className={`frame f${(m.id % 6) + 1}`}><span className="glyph"><Icon id={m.kind === "audio" ? "audio" : "media"} /></span></span>}
                 {m.duration !== null && <span className="dur num">{Math.floor(secs(m.duration) / 60)}:{String(Math.floor(secs(m.duration) % 60)).padStart(2, "0")}</span>}

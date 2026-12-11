@@ -95,6 +95,46 @@ export function Timeline({ project, pps, playhead, selected, onSeek, onSelect, r
     const rect = e.currentTarget.getBoundingClientRect();
     onSeek(ticks((e.clientX - rect.left) / pps));
   };
+  // The clips redraw when the project or a drag changes, not on every frame
+  // of playback: only the playhead line moves then.
+  const lanes = useMemo(() => (
+    <div className="lanes" onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
+      {tracks.map((t) => (
+        <div key={t.id} data-track={t.id} className={`lane ${t.kind === "main" ? "main" : ""} ${t.hidden ? "hidden-track" : ""} ${t.muted ? "muted-track" : ""}`}
+          onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
+          {t.clips.map((c) => {
+            const kind = c.content.type === "text" ? "text" : c.content.kind === "audio" ? "audio" : "video";
+            const t0 = trim?.id === c.id ? trim : null;
+            const left = secs(c.start) * pps + (t0?.edge === "start" ? t0.dx : 0);
+            const w = secs(c.duration) * pps + (t0 ? (t0.edge === "start" ? -t0.dx : t0.dx) : 0);
+            return (
+              <div key={c.id} tabIndex={0} role="button"
+                className={`clip ${kind} ${t.locked ? "locked" : ""} ${moving?.id === c.id ? "dragging" : ""}`}
+                aria-selected={c.id === selected}
+                style={{ left, width: Math.max(2, w - 2), transform: moving?.id === c.id ? `translate(${moving.dx}px, ${moving.dy}px)` : undefined }}
+                title={nameOf(c)}
+                onPointerDown={(e) => startMove(e, c, t)}>
+                <span className="label">{nameOf(c)}</span>
+                {c.transition && <span className="tr" aria-hidden="true" title={c.transition.kind.replace("_", " ")} style={{ width: Math.max(6, secs(c.transition.length) / 2 * pps) }} />}
+                {c.keys && [...new Set(Object.values(c.keys).flat().map((k) => k.at))]
+                  .filter((at) => (c.speed ?? 1) > 0 && at >= c.source_start && at <= c.source_start + c.duration * (c.speed ?? 1))
+                  .map((at) => <span key={at} className="kf" aria-hidden="true" style={{ left: secs((at - c.source_start) / (c.speed ?? 1)) * pps }} />)}
+                {c.content.type === "media" && (kind === "audio" || t.kind === "main")
+                  && project.media.some((m) => c.content.type === "media" && m.id === c.content.media && m.kind !== "image") && (
+                  <ClipSound clip={c} media={c.content.media} pps={pps} width={w} locked={t.locked} run={run} />
+                )}
+                {!t.locked && <>
+                  <span className="trim trim-start" aria-hidden="true" onPointerDown={(e) => startTrim(e, c, "start")} />
+                  <span className="trim trim-end" aria-hidden="true" onPointerDown={(e) => startTrim(e, c, "end")} />
+                </>}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  // The drag handlers above read only these, so the list is complete.
+  ), [project, pps, trim, moving, selected, run, onSelect, fps]);
   return (
     <section className="tl" aria-label="Timeline">
       <div className="ruler-pad" />
@@ -118,41 +158,7 @@ export function Timeline({ project, pps, playhead, selected, onSeek, onSelect, r
               <span key={m}><i style={{ left: m * pps }} /><span style={{ left: m * pps }}>{Math.floor(m / 60)}:{String(m % 60).padStart(2, "0")}</span></span>
             ))}
           </div>
-          <div className="lanes" onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
-            {tracks.map((t) => (
-              <div key={t.id} data-track={t.id} className={`lane ${t.kind === "main" ? "main" : ""} ${t.hidden ? "hidden-track" : ""} ${t.muted ? "muted-track" : ""}`}
-                onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}>
-                {t.clips.map((c) => {
-                  const kind = c.content.type === "text" ? "text" : c.content.kind === "audio" ? "audio" : "video";
-                  const t0 = trim?.id === c.id ? trim : null;
-                  const left = secs(c.start) * pps + (t0?.edge === "start" ? t0.dx : 0);
-                  const w = secs(c.duration) * pps + (t0 ? (t0.edge === "start" ? -t0.dx : t0.dx) : 0);
-                  return (
-                    <div key={c.id} tabIndex={0} role="button"
-                      className={`clip ${kind} ${t.locked ? "locked" : ""} ${moving?.id === c.id ? "dragging" : ""}`}
-                      aria-selected={c.id === selected}
-                      style={{ left, width: Math.max(2, w - 2), transform: moving?.id === c.id ? `translate(${moving.dx}px, ${moving.dy}px)` : undefined }}
-                      title={nameOf(c)}
-                      onPointerDown={(e) => startMove(e, c, t)}>
-                      <span className="label">{nameOf(c)}</span>
-                      {c.transition && <span className="tr" aria-hidden="true" title={c.transition.kind.replace("_", " ")} style={{ width: Math.max(6, secs(c.transition.length) / 2 * pps) }} />}
-                      {c.keys && [...new Set(Object.values(c.keys).flat().map((k) => k.at))]
-                        .filter((at) => (c.speed ?? 1) > 0 && at >= c.source_start && at <= c.source_start + c.duration * (c.speed ?? 1))
-                        .map((at) => <span key={at} className="kf" aria-hidden="true" style={{ left: secs((at - c.source_start) / (c.speed ?? 1)) * pps }} />)}
-                      {c.content.type === "media" && (kind === "audio" || t.kind === "main")
-                        && project.media.some((m) => c.content.type === "media" && m.id === c.content.media && m.kind !== "image") && (
-                        <ClipSound clip={c} media={c.content.media} pps={pps} width={w} locked={t.locked} run={run} />
-                      )}
-                      {!t.locked && <>
-                        <span className="trim trim-start" aria-hidden="true" onPointerDown={(e) => startTrim(e, c, "start")} />
-                        <span className="trim trim-end" aria-hidden="true" onPointerDown={(e) => startTrim(e, c, "end")} />
-                      </>}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          {lanes}
           {(project.timeline.markers ?? []).map((m) => (
             <button key={m.id} className="marker" style={{ ["--x" as string]: `${secs(m.at) * pps}px` }}
               title={m.note ? `${m.note} (Option-click to remove)` : "Marker (Option-click to remove)"} aria-label={m.note || "Marker"}

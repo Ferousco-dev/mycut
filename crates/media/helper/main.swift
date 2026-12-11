@@ -8,6 +8,7 @@
 //   mycut-av screen <out.json> <image dir> <app name or "">
 //   mycut-av act <action json>
 //   mycut-av encode <in.mp4> <out.mp4> <width> <height> <video kbps> <audio kbps>
+//   mycut-av proxy <in video> <out.mp4> <long side>
 //
 // transcribe mixes the plan's sound and runs the Mac's own speech
 // recognition on it (fully on this Mac, nothing is sent anywhere). It
@@ -46,6 +47,8 @@ if args.count == 4 && args[1] == "export" {
     screen(outPath: args[2], imageDir: args[3], appName: args[4])
 } else if args.count == 8 && args[1] == "encode", let w = Int(args[4]), let h = Int(args[5]), let vk = Int(args[6]), let ak = Int(args[7]) {
     encode(inPath: args[2], outPath: args[3], width: w, height: h, videoKbps: vk, audioKbps: ak)
+} else if args.count == 5 && args[1] == "proxy", let side = Int(args[4]) {
+    proxy(inPath: args[2], outPath: args[3], longSide: side)
 } else if args.count == 3 && args[1] == "act" {
     act(json: args[2])
 } else if args.count == 4 && args[1] == "towav" {

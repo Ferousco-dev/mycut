@@ -7,6 +7,7 @@ import type { Clip, Look, MediaAsset, Project, Snapshot, Track } from "./api";
 import { FILM_LOOKS, FILTERS, NEUTRAL, api, asFailure, filmReady, loadFilm, lookCss, mediaUrl, inApp, secs } from "./api";
 import { useFilms } from "./films";
 import { OnlineSearch } from "./online";
+import { VideoThumb } from "./preview";
 import { Icon, Slider } from "./controls";
 
 type Run = (tool: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -81,7 +82,7 @@ function Adjust({ sel, run }: PanelProps) {
 function Swatch({ look, asset }: { look: Look; asset: MediaAsset | undefined }) {
   const style = { filter: lookCss(look, 160) };
   if (asset && inApp && asset.kind === "image") return <img className="swatch" src={mediaUrl(asset.path)} alt="" style={style} />;
-  if (asset && inApp && asset.kind === "video") return <video className="swatch" src={`${mediaUrl(asset.path)}#t=1`} preload="metadata" muted style={style} />;
+  if (asset && inApp && asset.kind === "video") return <VideoThumb asset={asset} className="swatch" style={style} />;
   return <span className="swatch sample" style={style} />;
 }
 

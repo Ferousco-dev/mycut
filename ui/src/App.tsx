@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, asFailure, demoSnapshot, findClip, inApp, measure, projectLength, secs, ticks, timecode } from "./api";
 import type { Clip, MediaAsset, Snapshot } from "./api";
 import { Splitter, useLayout } from "./layout";
@@ -111,7 +111,10 @@ export function App() {
 
   const sel = project ? findClip(project, selected) : null;
 
-  const at = () => secs(playhead);
+  // Read the playhead through a ref, so the library needn't redraw on every frame.
+  const playheadRef = useRef(playhead);
+  playheadRef.current = playhead;
+  const at = useCallback(() => secs(playheadRef.current), []);
   const addMarker = useCallback(async () => {
     await run("marker.add", { at: secs(playhead) });
   }, [run, playhead]);
@@ -195,6 +198,23 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [run, split, remove, addMarker, cmdOpen, exportOpen, fps, toggleSide]);
 
+  // The library redraws only when what it shows changes, not on every frame of playback.
+  const previewId = preview?.id ?? null;
+  const browser = useMemo(() => project && (
+    <Browser
+      library={library}
+      project={project}
+      onAddMedia={async (m) => {
+        if (m.kind === "audio" && project.timeline.audio.length === 0) await run("track.add", { kind: "audio" });
+        await run("clip.add", { media: m.id, at: at() });
+      }}
+      onAddText={() => void run("text.add", { text: "Title", at: at() })}
+      onOpen={(m) => { setPlaying(false); setPreview(m); }}
+      previewing={previewId}
+      panel={{ library, project, sel: findClip(project, selected), run, at, say, setSnap }}
+    />
+  ), [library, project, selected, run, at, say, previewId]);
+
   if (!snap || !project) return <div className="window" style={gridStyle} />;
 
   const lastAgent = snap.history.find((h) => typeof h.author === "object");
@@ -248,18 +268,7 @@ export function App() {
         ))}
       </nav>
 
-      <Browser
-        library={library}
-        project={project}
-        onAddMedia={async (m) => {
-          if (m.kind === "audio" && project.timeline.audio.length === 0) await run("track.add", { kind: "audio" });
-          await run("clip.add", { media: m.id, at: at() });
-        }}
-        onAddText={() => void run("text.add", { text: "Title", at: at() })}
-        onOpen={(m) => { setPlaying(false); setPreview(m); }}
-        previewing={preview?.id ?? null}
-        panel={{ library, project, sel, run, at, say, setSnap }}
-      />
+      {browser}
 
       {preview
         ? <SourceViewer key={preview.id} asset={preview} fps={fps} icon={(id) => <Icon id={id} />}
