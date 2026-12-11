@@ -83,6 +83,26 @@ pub fn quiet_spans(levels: &Levels, q: Quiet) -> Vec<(MediaTime, MediaTime)> {
     spans
 }
 
+/// The stretches with sound (speech), in timeline time: everything that
+/// isn't a pause. Shorter than 0.1 s is dropped.
+pub fn loud_spans(levels: &Levels, q: Quiet) -> Vec<(MediaTime, MediaTime)> {
+    let Some(total) = MediaTime::from_secs_f64(levels.step * as_f64(levels.db.len())) else {
+        return Vec::new();
+    };
+    let mut spans = Vec::new();
+    let mut cursor = MediaTime::ZERO;
+    for (a, b) in quiet_spans(levels, q)
+        .into_iter()
+        .chain(std::iter::once((total, total)))
+    {
+        if a - cursor >= MediaTime::from_millis(100) {
+            spans.push((cursor, a));
+        }
+        cursor = cursor.max(b);
+    }
+    spans
+}
+
 #[allow(clippy::cast_precision_loss)]
 fn as_f64(n: usize) -> f64 {
     n as f64

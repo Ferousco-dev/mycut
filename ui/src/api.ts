@@ -4,6 +4,8 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { CSSProperties } from "react";
+import type { Fx, Keys, Prop, TransitionKind } from "./keys";
+import { transitionFx, valueAt } from "./keys";
 
 export const TICKS = 120_000;
 export const secs = (ticks: number) => ticks / TICKS;
@@ -44,13 +46,50 @@ export interface Clip {
   id: number; content: ClipContent; start: number; duration: number; source_start: number;
   volume: number; opacity: number; transform: Transform;
   look: Look; fade_in: number; fade_out: number;
+  keys?: Keys;
+  /** Footage seconds per timeline second; missing means 1, 0 is a freeze frame. */
+  speed?: number;
+  /** The cut into this main-track clip. `length` in ticks, centred on the cut. */
+  transition?: { kind: TransitionKind; length: number };
 }
+
+/**
+ * Main-track clips to draw at a time: one, or two across a transition,
+ * each with what the transition does to it. Matches the export plan.
+ */
+export function mainAt(clips: Clip[], t: number): { clip: Clip; fx: Fx | null; inside: boolean }[] {
+  const half = (i: number) => {
+    const c = clips[i], prev = clips[i - 1];
+    if (!c?.transition || !prev) return 0;
+    return Math.min(c.transition.length, prev.duration, c.duration) / 2;
+  };
+  const out: { clip: Clip; fx: Fx | null; inside: boolean }[] = [];
+  clips.forEach((c, i) => {
+    const lead = half(i), tail = half(i + 1), end = c.start + c.duration;
+    if (t < c.start - lead || t >= end + tail) return;
+    let fx: Fx | null = null;
+    if (lead > 0 && t < c.start + lead) fx = transitionFx(c.transition!.kind, true, (t - (c.start - lead)) / (2 * lead));
+    else if (tail > 0 && t >= end - tail) fx = transitionFx(clips[i + 1]!.transition!.kind, false, (t - (end - tail)) / (2 * tail));
+    out.push({ clip: c, fx, inside: t >= c.start && t < end });
+  });
+  return out;
+}
+
+/** Where in the source a timeline time falls, in ticks, with the clip's speed. */
+export function sourceAt(c: Clip, t: number): number {
+  return c.source_start + Math.round((t - c.start) * (c.speed ?? 1));
+}
+export type { Ease, Fx, Key, Keys, Prop, TransitionKind } from "./keys";
+export { TRANSITIONS } from "./keys";
+export { ease, valueAt } from "./keys";
 export interface Track { id: number; kind: TrackKind; muted: boolean; hidden: boolean; locked: boolean; captions?: boolean; clips: Clip[] }
 export interface Project {
   settings: { width: number; height: number; frame_rate: { num: number; den: number } };
   media: MediaAsset[];
-  timeline: { main: Track; overlays: Track[]; audio: Track[] };
+  timeline: { main: Track; overlays: Track[]; audio: Track[]; markers?: Marker[] };
 }
+/** A note pinned to a moment. `at` in ticks. */
+export interface Marker { id: number; at: number; note?: string }
 export type Author = "user" | "cli" | { agent: string };
 export interface Change { label: string; author: Author }
 export interface Snapshot { path: string; project: Project; history: Change[] }
@@ -68,9 +107,15 @@ export const api = {
   tools: (query: string) => invoke<Tool[]>("tools", { query }),
   onDrop: (fn: (files: { path: string; kind: MediaKind }[]) => void) =>
     listen<{ path: string; kind: MediaKind }[]>("media-dropped", (e) => fn(e.payload)),
-  export: (codec: "h264" | "hevc") => invoke<{ path: string }>("export", { codec }),
+  export: (codec: "h264" | "hevc", evenLoudness: boolean) => invoke<{ path: string }>("export", { codec, evenLoudness }),
   cancelExport: () => invoke<null>("cancel_export"),
   /** Finds pauses on the main track and cuts them, in one undo step. */
+  /** Renders a silent reversed copy of a video clip and plays that instead. */
+  /** How loud a media file is every 10 ms, 0 to 255, for drawing its wave. */
+  peaks: (media: number) => invoke<ArrayBuffer>("peaks", { media }).then((b) => new Uint8Array(b)),
+  reverseClip: (clip: number) => invoke<{ state: Snapshot }>("reverse_clip", { clip }),
+  /** Lowers music on sound tracks while someone talks. */
+  duckMusic: () => invoke<{ talk: number; state: Snapshot }>("duck_music"),
   cutPauses: () => invoke<{ pauses: number; seconds: number; state: Snapshot }>("cut_pauses"),
   librarySearch: (shelf: Shelf, query: string, page = 1) => invoke<Found[]>("library_search", { shelf, query, page }),
   libraryAdd: (shelf: Shelf, id: string) => invoke<{ result: unknown; state: Snapshot }>("library_add", { shelf, id }),
@@ -126,9 +171,20 @@ export function lookCss(l: Look | undefined, canvasWidthPx: number): string {
   return parts.filter(Boolean).join(" ");
 }
 
-/** Opacity of a clip at a timeline time, with its fades. */
+/** Where a clip sits at a timeline time, with its keyframes. */
+export function pose(c: Clip, t: number) {
+  const s = sourceAt(c, t);
+  const v = (p: Prop, base: number) => valueAt(c.keys?.[p], s) ?? base;
+  return {
+    x: v("x", c.transform.x), y: v("y", c.transform.y), scale: Math.max(0.0001, v("scale", c.transform.scale)),
+    rotation: v("rotation", c.transform.rotation_deg), opacity: Math.min(1, Math.max(0, v("opacity", c.opacity))),
+    volume: v("volume", c.volume),
+  };
+}
+
+/** Opacity of a clip at a timeline time, with its keyframes and fades. */
 export function fadeAlpha(c: Clip, t: number): number {
-  let a = c.opacity;
+  let a = pose(c, t).opacity;
   const into = t - c.start;
   const left = c.start + c.duration - t;
   if (c.fade_in > 0 && into < c.fade_in) a *= Math.max(0, into / c.fade_in);
@@ -213,9 +269,11 @@ export function demoSnapshot(): Snapshot {
       ],
       timeline: {
         main: { id: 1, kind: "main", muted: false, hidden: false, locked: false,
-          clips: [clip(10, vid(2), 0, 18), clip(11, vid(3), 18, 22), clip(12, vid(4), 40, 9)] },
+          clips: [clip(10, vid(2), 0, 18), { ...clip(11, vid(3), 18, 22), transition: { kind: "push_left", length: t(1) } }, clip(12, vid(4), 40, 9)] },
         overlays: [{ id: 6, kind: "overlay", muted: false, hidden: false, locked: false,
-          clips: [clip(13, text("Local AI"), 3, 12), clip(14, text("So here's the thing about local AI"), 19, 15)] },
+          clips: [{ ...clip(13, text("Local AI"), 3, 12), keys: {
+            scale: [{ at: t(0), value: 0.3, ease: "pop" }, { at: t(0.4), value: 1, ease: "in_out" }, { at: t(12), value: 1.15 }],
+            opacity: [{ at: t(0), value: 0, ease: "out" }, { at: t(0.4), value: 1 }] } }, clip(14, text("So here's the thing about local AI"), 19, 15)] },
           { id: 8, kind: "overlay", muted: false, hidden: false, locked: false, captions: true,
             clips: [cap(16, "Everything here runs on this Mac.", 0.5, 2.5), cap(17, "No uploads, no waiting.", 3.2, 2)] }],
         audio: [{ id: 7, kind: "audio", muted: false, hidden: false, locked: false,

@@ -5,6 +5,7 @@ import { useRef } from "react";
 import type { TextStyle } from "./api";
 import { textCss } from "./api";
 import { Slider } from "./controls";
+import { Select } from "./select";
 
 export const FONTS = ["System", "Helvetica Neue", "Avenir Next", "Futura", "Georgia", "Menlo", "Impact"];
 
@@ -48,9 +49,8 @@ export function TextStyleRows({ style, apply }: { style: TextStyle; apply: Apply
   return (
     <>
       <div className="row wide"><label>Font</label>
-        <select className="field input" aria-label="Font" value={style.font} onChange={(e) => apply({ font: e.target.value })}>
-          {fonts.map((f) => <option key={f} value={f}>{f === "System" ? "System (SF Pro)" : f}</option>)}
-        </select>
+        <Select label="Font" value={style.font} onChange={(font) => apply({ font })}
+          options={fonts.map((f) => ({ value: f, label: f === "System" ? "System (SF Pro)" : f, ...(f === "System" ? {} : { style: { fontFamily: f } }) }))} />
       </div>
       <Slider label="Size" value={style.size} min={12} max={400} step={1} show={(v) => `${Math.round(v)}`}
         onCommit={(v) => apply({ size: v })} />

@@ -8,9 +8,11 @@ export const Icon = ({ id }: { id: string }) => (
 );
 
 /** A Mac slider that sends one edit when you let go, not one per pixel. */
-export function Slider({ label, value, min, max, step, show, onCommit }: {
+export function Slider({ label, value, min, max, step, show, onCommit, extra }: {
   label: string; value: number; min: number; max: number; step: number;
   show: (v: number) => string; onCommit: (v: number) => void;
+  /** Shown after the value, such as a keyframe button. */
+  extra?: ReactNode;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
@@ -23,6 +25,7 @@ export function Slider({ label, value, min, max, step, show, onCommit }: {
         onChange={(e) => setDraft(Number(e.target.value))}
         onPointerUp={commit} onKeyUp={(e: ReactKeyboardEvent) => { if (e.key.startsWith("Arrow")) commit(); }} />
       <span className="field r num">{show(draft)}</span>
+      {extra}
     </div>
   );
 }

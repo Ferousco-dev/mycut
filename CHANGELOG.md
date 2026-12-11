@@ -47,3 +47,18 @@
 - Cut pauses: one button on the timeline finds quiet stretches in the main track's sound and takes them out of every track at once, so captions stay in sync. One undo brings them back. Terminal: `mycut quiet <file>` (`--dry` to only list, `--floor`, `--min`, `--pad`). Idea from capcut-cli (MIT); MyCut measures with Apple's audio reader, not FFmpeg.
 - New tool `time.remove ranges="2s-4s, 10s-15s"` for agents.
 - Safe-zone guide in the viewer: shows what Reels-style app buttons cover on vertical videos (14% top, 35% bottom, 6% sides), and a 5% edge on other shapes.
+- Added keyframes for position, size, turn, opacity and volume, with six easing curves. Keys stay on the footage through splits and cuts. Diamonds beside the inspector sliders set them, and marks on the timeline show them.
+- Added `clip.animate` for ready-made arrivals, exits and slow push-ins, so Claude doesn't have to place each key.
+- The screens and Rust now check their easing against one shared table, so the preview and the export move the same way.
+- Added speed (0.1x to 10x, sound keeps its pitch), smooth speed ramps, freeze frames, and reverse (renders a silent reversed copy into `MyCut renders`).
+- Added ten transitions between main-track clips: dissolve, dips to black and white, slides, pushes, zoom and wipes. They use spare footage past each cut, or hold a frame when there is none.
+- New tools: `key.set`, `key.remove`, `key.clear`, `clip.animate`, `clip.speed`, `clip.freeze`, `clip.use_reversed`, `clip.transition`, and the `mycut reverse` command.
+- Added rule PLT-8 about the order pieces go into an export.
+- Detach a video's sound onto its own clip, and J and L cuts that let sound start early or carry on past a cut.
+- Markers with notes on the timeline. Press M to add one, click to jump, Option-click to remove. They move with cut pauses.
+- Music dips under speech: `mycut duck <file>` (or the inspector button) listens for talking and lowers the music by 12 dB with soft fades. Short clips (sound effects) keep their punch. `--voice <track ids>` names a voiceover track.
+- Exports even the sound out to -14 LUFS for social, with peaks kept under -1 dB. Turn it off in the export sheet or with `mycut export --as-mixed`. Volumes over 100% now work in exports too.
+- "Your sounds": drop music and effects into ~/Music/MyCut Sounds and `mycut sounds <words>` lists them with their lengths.
+- Wrote the main aim into docs/VISION.md: Claude records, narrates and edits your demo videos so you don't have to, and it runs headless from the CLI.
+- New rule: no source file over 500 lines, checked by `scripts/check.sh`. Split the biggest files by topic.
+- Dropdowns are now Mac-style menus of our own instead of the web view's, and scrollbars are thin.

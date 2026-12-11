@@ -33,6 +33,13 @@ impl MediaTime {
         Self(ticks)
     }
 
+    /// This length times `factor`, to the nearest tick. Used for clip speed.
+    #[must_use]
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    pub fn scaled(self, factor: f64) -> Self {
+        Self((self.0 as f64 * factor).round() as i64)
+    }
+
     pub const fn ticks(self) -> i64 {
         self.0
     }

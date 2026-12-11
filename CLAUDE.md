@@ -2,7 +2,7 @@
 
 Local-first agentic video editor for Apple Silicon Macs. Rust + Tauri 2 core, strict TypeScript + React UI.
 
-Read `RULE.md` before working. Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/decisions/`.
+Read `RULE.md` before working. Where it's going: `docs/VISION.md`. Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/decisions/`.
 
 ## Map
 - `app/` Tauri shell (Rust)

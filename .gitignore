@@ -9,3 +9,6 @@ node_modules/
 ui/dist/
 app/gen/
 *.mycut.history
+
+# Private planning notes, never committed
+.plan/

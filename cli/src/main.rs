@@ -4,14 +4,21 @@
 //! AI tools share one list of actions. Add `--json` for output programs
 //! can read.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use mycut_project::{Author, Editor, FileError, Project, Settings, file};
-use mycut_time::FrameRate;
+use mycut_project::{Author, FileError};
 use mycut_tools::ToolError;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
+
+mod library;
+mod media;
+mod project;
+
+use library::library;
+use media::{captions, duck, export, quiet, reverse, sounds};
+use project::{new_project, parse_pairs, run_tool};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -85,6 +92,38 @@ enum Cmd {
         #[arg(long = "as", value_name = "NAME")]
         agent: Option<String>,
     },
+    /// Play a video clip backwards. Renders a silent reversed copy into
+    /// `MyCut renders` beside the project, then points the clip at it.
+    Reverse {
+        file: PathBuf,
+        clip: u64,
+        /// Run as an AI tool, so its changes can be undone together.
+        #[arg(long = "as", value_name = "NAME")]
+        agent: Option<String>,
+    },
+    /// Lower music while someone talks. Listens to the main track and any
+    /// detached sound for speech, then dips every other sound track.
+    Duck {
+        file: PathBuf,
+        /// How much lower, in dB (-40 to -3).
+        #[arg(long, default_value_t = -12.0, allow_negative_numbers = true)]
+        amount: f32,
+        /// Track ids that hold speech, such as a voiceover track. Without
+        /// it, the main track and any detached sound count as speech.
+        #[arg(long, value_delimiter = ',')]
+        voice: Option<Vec<u64>>,
+        /// Run as an AI tool, so its changes can be undone together.
+        #[arg(long = "as", value_name = "NAME")]
+        agent: Option<String>,
+    },
+    /// Your own sounds in ~/Music/MyCut Sounds: `mycut sounds whoosh`.
+    /// Import one with `mycut run <file> media.import path=<path>
+    /// kind=audio length=<seconds>s`. Missing a sound? Ask the owner to drop
+    /// it in the folder.
+    Sounds {
+        /// Words the file name or folder must hold. Leave out to list all.
+        words: Vec<String>,
+    },
     /// Open-licence music, sound effects, stickers and film looks.
     #[command(subcommand)]
     Library(Lib),
@@ -97,6 +136,12 @@ enum Cmd {
         /// Smaller HEVC file instead of H.264, which plays everywhere.
         #[arg(long)]
         hevc: bool,
+        /// Even the sound out to this loudness in LUFS (-14 suits social).
+        #[arg(long, default_value_t = mycut_media::SOCIAL_LOUDNESS, allow_negative_numbers = true)]
+        loudness: f64,
+        /// Leave the sound as mixed instead of evening it out.
+        #[arg(long)]
+        as_mixed: bool,
     },
 }
 
@@ -204,9 +249,30 @@ fn dispatch(command: Cmd) -> Result<Value, Failure> {
             run_tool(&file, &tool, &args, author)
         }
         Cmd::Show { file } => run_tool(&file, "timeline.show", &Value::Null, Author::Cli),
-        Cmd::Export { file, out, hevc } => export(&file, out, hevc),
+        Cmd::Export {
+            file,
+            out,
+            hevc,
+            loudness,
+            as_mixed,
+        } => export(&file, out, hevc, (!as_mixed).then_some(loudness)),
         Cmd::Library(lib) => library(lib),
+        Cmd::Sounds { words } => sounds(&words),
         Cmd::Captions { file, agent } => captions(&file, agent.map_or(Author::Cli, Author::Agent)),
+        Cmd::Duck {
+            file,
+            amount,
+            voice,
+            agent,
+        } => duck(
+            &file,
+            amount,
+            voice,
+            agent.map_or(Author::Cli, Author::Agent),
+        ),
+        Cmd::Reverse { file, clip, agent } => {
+            reverse(&file, clip, agent.map_or(Author::Cli, Author::Agent))
+        }
         Cmd::Quiet {
             file,
             floor,
@@ -223,234 +289,6 @@ fn dispatch(command: Cmd) -> Result<Value, Failure> {
             quiet(&file, q, dry, agent.map_or(Author::Cli, Author::Agent))
         }
     }
-}
-
-fn shelf(name: &str) -> Result<mycut_library::Shelf, Failure> {
-    match name {
-        "music" => Ok(mycut_library::Shelf::Music),
-        "effects" | "sound" | "sfx" => Ok(mycut_library::Shelf::Effects),
-        "stickers" => Ok(mycut_library::Shelf::Stickers),
-        _ => Err(Failure::Usage(
-            "The shelf is music, effects or stickers.".into(),
-        )),
-    }
-}
-
-fn library(cmd: Lib) -> Result<Value, Failure> {
-    match cmd {
-        Lib::Search {
-            shelf: name,
-            query,
-            page,
-        } => {
-            let found = mycut_library::search(shelf(&name)?, &query.join(" "), page)
-                .map_err(Failure::Library)?;
-            Ok(json!(found))
-        }
-        Lib::Add {
-            file: path,
-            shelf: name,
-            query,
-            pick,
-            page,
-            agent,
-        } => {
-            let found = mycut_library::search(shelf(&name)?, &query.join(" "), page)
-                .map_err(Failure::Library)?;
-            let item = pick
-                .checked_sub(1)
-                .and_then(|i| found.get(i))
-                .ok_or_else(|| {
-                    Failure::Usage(format!(
-                        "There are {} results; pick one of them.",
-                        found.len()
-                    ))
-                })?;
-            let home = std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .ok_or_else(|| Failure::Usage("HOME is not set.".into()))?;
-            let cancel = std::sync::atomic::AtomicBool::new(false);
-            eprintln!("downloading {}", item.title);
-            let saved = mycut_library::download(item, &home.join("Movies/MyCut/Library"), &cancel)
-                .map_err(Failure::Library)?;
-            let credit = item.credit();
-            let mut args = json!({
-                "path": saved.display().to_string(),
-                "kind": if item.ext == "png" { "image" } else { "audio" },
-                "credit_line": credit.line, "credit_license": credit.license,
-                "credit_title": credit.title, "credit_creator": credit.creator, "credit_url": credit.url,
-            });
-            if let Some(s) = item.seconds {
-                args["length"] = json!(format!("{s}s"));
-            }
-            run_tool(
-                &path,
-                "media.import",
-                &args,
-                agent.map_or(Author::Cli, Author::Agent),
-            )
-        }
-        Lib::Looks => Ok(json!(
-            mycut_project::FilmLook::ALL
-                .iter()
-                .map(|l| l.name())
-                .collect::<Vec<_>>()
-        )),
-        Lib::Look { name } => {
-            let look = mycut_project::FilmLook::from_name(&name).ok_or_else(|| {
-                Failure::Usage("Run `mycut library looks` to see the names.".into())
-            })?;
-            let path = mycut_library::ensure_film(look).map_err(Failure::Library)?;
-            Ok(json!({ "ready": path.display().to_string() }))
-        }
-    }
-}
-
-fn captions(path: &Path, author: Author) -> Result<Value, Failure> {
-    let project = file::open(path).map_err(Failure::File)?;
-    let cancel = std::sync::atomic::AtomicBool::new(false);
-    eprintln!("listening to the sound on this Mac");
-    let words = mycut_media::transcribe(&project, &cancel, |_| {}).map_err(Failure::Export)?;
-    let s = &project.settings;
-    let lines = mycut_media::lines(&words, if s.width < s.height { 28 } else { 42 });
-    if lines.is_empty() {
-        return Err(Failure::Usage(
-            "No speech was heard on the timeline.".into(),
-        ));
-    }
-    run_tool(path, "captions.add", &json!({ "lines": lines }), author)
-}
-
-fn quiet(path: &Path, q: mycut_media::Quiet, dry: bool, author: Author) -> Result<Value, Failure> {
-    if !q.is_valid() {
-        return Err(Failure::Usage(
-            "Use --floor from -80 to -10, --min from 0.2 to 10 and --pad from 0 to 1.".into(),
-        ));
-    }
-    let project = file::open(path).map_err(Failure::File)?;
-    let cancel = std::sync::atomic::AtomicBool::new(false);
-    eprintln!("listening for pauses on this Mac");
-    let spans = mycut_media::quiet_parts(&project, q, &cancel, |_| {}).map_err(Failure::Export)?;
-    let total: f64 = spans
-        .iter()
-        .map(|(a, b)| (*b - *a).as_secs_f64())
-        .sum::<f64>()
-        + 0.0;
-    let list: Vec<[f64; 2]> = spans
-        .iter()
-        .map(|(a, b)| [round2(a.as_secs_f64()), round2(b.as_secs_f64())])
-        .collect();
-    if spans.is_empty() || dry {
-        return Ok(json!({ "pauses": list, "seconds": round2(total) }));
-    }
-    let mut out = run_tool(path, "time.remove", &json!({ "ranges": list }), author)?;
-    out["pauses"] = json!(list.len());
-    out["seconds"] = json!(round2(total));
-    Ok(out)
-}
-
-fn round2(x: f64) -> f64 {
-    (x * 100.0).round() / 100.0
-}
-
-fn export(path: &Path, out: Option<PathBuf>, hevc: bool) -> Result<Value, Failure> {
-    let project = file::open(path).map_err(Failure::File)?;
-    let out = if let Some(p) = out {
-        p
-    } else {
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .ok_or_else(|| Failure::Usage("Give a place to save it with --out.".into()))?;
-        let dir = home.join("Movies/MyCut");
-        std::fs::create_dir_all(&dir)
-            .map_err(|e| Failure::Export(mycut_media::ExportError::Io(e)))?;
-        let name = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Export");
-        mycut_media::free_path(&dir.join(format!("{name}.mp4")))
-    };
-    let codec = if hevc {
-        mycut_media::Codec::Hevc
-    } else {
-        mycut_media::Codec::H264
-    };
-    let cancel = std::sync::atomic::AtomicBool::new(false);
-    let mut shown = -1;
-    mycut_media::export(&project, &out, codec, &cancel, |p| {
-        // Whole tens only, so a long export doesn't flood the terminal.
-        #[allow(clippy::cast_possible_truncation)]
-        let tens = (p * 10.0) as i32;
-        if tens != shown {
-            shown = tens;
-            eprintln!("exporting {}%", tens * 10);
-        }
-    })
-    .map_err(Failure::Export)?;
-    Ok(json!({ "exported": out.display().to_string() }))
-}
-
-fn new_project(path: &Path, size: &str, fps: &str) -> Result<Value, Failure> {
-    if path.exists() {
-        return Err(Failure::Usage(format!(
-            "{} already exists. Pick another name.",
-            path.display()
-        )));
-    }
-    let (w, h) = size
-        .split_once('x')
-        .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
-        .ok_or_else(|| Failure::Usage("Size should look like 1920x1080.".into()))?;
-    let frame_rate = match fps {
-        "24" => FrameRate::FPS_24,
-        "25" => FrameRate::FPS_25,
-        "30" => FrameRate::FPS_30,
-        "60" => FrameRate::FPS_60,
-        "29.97" => FrameRate::NTSC_30,
-        _ => {
-            return Err(Failure::Usage(
-                "Frame rate should be 24, 25, 30, 60 or 29.97.".into(),
-            ));
-        }
-    };
-    let project = Project::new(Settings {
-        width: w,
-        height: h,
-        frame_rate,
-        ..Settings::default()
-    });
-    file::validate(&project)
-        .map_err(|why| Failure::Usage(format!("That project won't work: {why}.")))?;
-    file::save(&project, path).map_err(Failure::File)?;
-    Ok(json!({ "created": path.display().to_string() }))
-}
-
-fn run_tool(path: &Path, tool: &str, args: &Value, author: Author) -> Result<Value, Failure> {
-    let project = file::open(path).map_err(Failure::File)?;
-    let mut editor = Editor::with_history(project, file::open_history(path));
-    let before = editor.project().clone();
-    let out = mycut_tools::run(&mut editor, tool, args, author).map_err(Failure::Tool)?;
-    if *editor.project() != before || tool.starts_with("edit.") {
-        let (project, history) = editor.into_parts();
-        file::save(&project, path).map_err(Failure::File)?;
-        file::save_history(&history, path).map_err(Failure::File)?;
-    }
-    Ok(out)
-}
-
-fn parse_pairs(pairs: &[String]) -> Result<Value, Failure> {
-    let mut map = Map::new();
-    for pair in pairs {
-        let (name, raw) = pair
-            .split_once('=')
-            .ok_or_else(|| Failure::Usage(format!("`{pair}` should look like name=value.")))?;
-        let value = serde_json::from_str::<Value>(raw)
-            .ok()
-            .filter(|v| !v.is_string())
-            .unwrap_or_else(|| Value::String(raw.to_owned()));
-        map.insert(name.to_owned(), value);
-    }
-    Ok(Value::Object(map))
 }
 
 fn print(out: &Value, as_json: bool) {
@@ -487,6 +325,7 @@ fn print(out: &Value, as_json: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mycut_project::file;
 
     #[test]
     fn pairs_read_numbers_as_numbers_and_the_rest_as_text() {

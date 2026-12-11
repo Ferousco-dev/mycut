@@ -59,6 +59,7 @@ MyCut is a local desktop app with no server and no accounts yet. The web and ser
 - Business logic stays out of UI components and route handlers.
 - Follow the existing patterns before adding a new one. No abstraction without a real use.
 - Simple, readable code with names that explain intent. Small focused functions. No duplicated logic.
+- No source file over 500 lines (code, tests, styles, scripts). Split it by topic into modules before it gets there. `scripts/check.sh` enforces it.
 - Comments are rare: only for a security reason, a non-obvious constraint, or a workaround. Never narrate code, never leave commented-out code.
 - No TODOs, placeholders or fake implementations in merged code.
 - TypeScript stays strict. Never `any` or `@ts-ignore` to make something compile.
@@ -107,6 +108,7 @@ MyCut is a local desktop app with no server and no accounts yet. The web and ser
 - Text never breaks in the middle of a word, a code name or a number.
 - **UI-M1** (MyCut) The editor follows Apple's macOS design rules and should look like a native Mac app. Here that beats the global design rules: SF Pro instead of Satoshi, and macOS materials (blur) only where macOS uses them. Hugeicons stay, because SF Symbols are licensed for native Apple UI only.
 - **UI-M2** (MyCut) During playback the video on screen is the clock: the playhead follows it. Never seek a playing video to chase a separate timer; each seek is a visible stutter.
+- **UI-M3** (MyCut) Every dropdown is our own `Select` menu (`ui/src/select.tsx`), never the web view's `<select>`. `scripts/check.sh` enforces it.
 
 ## Testing and done
 
@@ -140,6 +142,7 @@ MyCut is a local desktop app with no server and no accounts yet. The web and ser
 - PLT-1: First target is macOS 14+ on Apple Silicon. Don't add Intel or Windows code paths yet.
 - PLT-2: Network calls only to an allowlist: the model hosts, the update server, and the open media hosts in `crates/library` (`HOSTS`: Openverse, Jamendo and Freesound files, GitHub raw for OpenMoji and the CC0 film looks). Downloads are https only, follow no redirects, and fetch only files a search returned. Pinned versions for OpenMoji (15.1.0) and the film looks (a fixed commit).
 - PLT-7: Media found online is limited to licences that allow any use (CC0, CC BY, CC BY-SA). Every file keeps its credit in the project, and an export that uses one writes "<name> credits.txt" beside the video.
+- PLT-8: In the export helper, `insertTimeRange` inserts and pushes later footage along; it never overwrites. Add pieces to a composition track in time order (a transition's lead frames, then the clip, then its tail). After changing how clips are put into the composition, export a real test video and check frames on both sides of a cut.
 - PLT-3: The owner's internet data is limited. Ask before any download or install over about 50 MB, and say the size.
 - PLT-4: Never change or delete a user's media files. MyCut links to them and writes only its own files.
 - PLT-5: Code copied from MIT, BSD or Apache projects (like OpenCut) keeps its copyright notice in `THIRD_PARTY_NOTICES.md`. GPL code is never copied.
