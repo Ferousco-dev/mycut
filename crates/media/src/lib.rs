@@ -1,7 +1,7 @@
 //! Export a `MyCut` project to a video file with Apple's video engine.
 //!
 //! The project is turned into a plain [`Plan`] here, in Rust, where it has
-//! been checked. The bundled `mycut-av` helper (Swift, `helper/main.swift`)
+//! been checked. The bundled `mycut-av` helper (Swift, the files in `helper/`)
 //! reads the plan and does the decoding, drawing and encoding.
 
 use std::ffi::OsStr;
@@ -12,17 +12,48 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use mycut_project::{ClipContent, Credit, FilmLook, MediaKind, Project, Track};
+use mycut_project::{ClipContent, Credit, FilmLook, MediaKind, Project, Track, TrackKind};
 use mycut_time::MediaTime;
 use serde::Serialize;
 
+mod align;
 mod captions;
+mod peaks;
 mod plan;
+mod publish;
 mod quiet;
+mod record;
+mod reverse;
+mod screen;
+pub(crate) mod sounds;
+mod speech;
+mod transcript;
+mod voice;
+mod whisper;
+mod words;
 
 pub use captions::{Line, Word, lines};
+pub use peaks::{PEAKS_PER_SECOND, peaks};
 pub use plan::{Item, Layer, Look, Plan, Sound, TextSpec};
-pub use quiet::{Levels, Quiet, quiet_spans};
+pub use publish::{Encoding, LOWEST_KBPS, Platform, encode_for};
+pub use quiet::{Levels, Quiet, loud_spans, quiet_spans};
+pub use record::{
+    MAX_PIECE_SECS, Piece, Running, Target, running as recording_now, start as start_recording,
+    stop as stop_recording, target_arg, targets as record_targets,
+};
+pub use reverse::reverse_copy;
+pub use screen::{
+    Action as ScreenAction, Element as ScreenElement, MAX_TYPE_CHARS, ScreenMap, Spot, act,
+    last_screen, markdown as screen_markdown, read_screen,
+};
+pub use sounds::lengths;
+pub use sounds::{MAX_RESULTS, OwnSound, find as find_sounds, folder as sounds_folder};
+pub use speech::{quiet_parts, speech_parts, voice_and_music};
+pub use transcript::{Phrase, phrases, retakes, word_cuts};
+pub use voice::{
+    FALLBACK_VOICE, MAX_LINE_CHARS, VOICE_FOLDER, default_voice, is_voice_file, speak, tts_dir,
+};
+pub use whisper::{transcribe_whisper, whisper_ready};
 
 /// The helper, compiled by `build.rs`.
 const HELPER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mycut-av"));
@@ -75,13 +106,19 @@ pub fn plan(project: &Project, codec: Codec) -> Result<Plan, ExportError> {
     let mut audio = Vec::new();
     for track in std::iter::once(&tl.main).chain(&tl.overlays) {
         if !track.hidden {
-            layers.push(Layer {
-                clips: track
-                    .clips
-                    .iter()
-                    .filter_map(|c| plan::item(project, c))
-                    .collect(),
-            });
+            let mut items: Vec<_> = track.clips.iter().map(|c| plan::item(project, c)).collect();
+            if track.kind == TrackKind::Main {
+                plan::link_transitions(&track.clips, &mut items);
+            }
+            // Captions whose words appear as they're spoken become one piece per word.
+            let clips = track
+                .clips
+                .iter()
+                .zip(items)
+                .filter_map(|(c, item)| item.map(|i| words::word_items(c, i)))
+                .flatten()
+                .collect();
+            layers.push(Layer { clips });
         }
         sounds(project, track, MediaKind::Video, &mut audio);
     }
@@ -98,8 +135,12 @@ pub fn plan(project: &Project, codec: Codec) -> Result<Plan, ExportError> {
         codec,
         layers,
         audio,
+        loudness: None,
     })
 }
+
+/// Loudness for social video, in LUFS.
+pub const SOCIAL_LOUDNESS: f64 = -14.0;
 
 fn sounds(project: &Project, track: &Track, kind: MediaKind, out: &mut Vec<Sound>) {
     if track.muted {
@@ -108,6 +149,7 @@ fn sounds(project: &Project, track: &Track, kind: MediaKind, out: &mut Vec<Sound
     for c in &track.clips {
         if let ClipContent::Media { media, kind: k } = &c.content
             && *k == kind
+            && c.speed > 0.0
             && let Some(asset) = project.media(*media)
         {
             out.push(Sound {
@@ -115,9 +157,11 @@ fn sounds(project: &Project, track: &Track, kind: MediaKind, out: &mut Vec<Sound
                 at: s(c.start),
                 from: s(c.source_start),
                 length: s(c.duration),
+                speed: f64::from(c.speed),
                 volume: f64::from(c.volume),
                 fade_in: s(c.fade_in),
                 fade_out: s(c.fade_out),
+                envelope: plan::envelope(c),
             });
         }
     }
@@ -125,14 +169,24 @@ fn sounds(project: &Project, track: &Track, kind: MediaKind, out: &mut Vec<Sound
 
 /// Exports to `out`, calling `progress` with 0 to 1 as it goes. Setting
 /// `cancel` stops it at the next progress step.
+/// `loudness` evens the whole mix out to that many LUFS (see
+/// [`SOCIAL_LOUDNESS`]); `None` leaves it as mixed.
 pub fn export(
     project: &Project,
     out: &Path,
     codec: Codec,
+    loudness: Option<f64>,
     cancel: &AtomicBool,
     mut progress: impl FnMut(f64),
 ) -> Result<(), ExportError> {
-    let plan = plan(project, codec)?;
+    if loudness.is_some_and(|l| !(-30.0..=-5.0).contains(&l)) {
+        return Err(ExportError::Helper {
+            code: "bad_arg".into(),
+            message: "Loudness must be between -30 and -5 LUFS.".into(),
+        });
+    }
+    let mut plan = plan(project, codec)?;
+    plan.loudness = loudness;
     let helper = helper()?;
     let plan_path = std::env::temp_dir().join(format!("mycut-plan-{}.json", std::process::id()));
     fs::write(
@@ -277,38 +331,6 @@ pub fn transcribe(
     result
 }
 
-/// Finds pauses in the main track's sound (music and overlays are left
-/// out, so a music bed doesn't hide them). Times are timeline time.
-pub fn quiet_parts(
-    project: &Project,
-    q: Quiet,
-    cancel: &AtomicBool,
-    mut progress: impl FnMut(f64),
-) -> Result<Vec<(MediaTime, MediaTime)>, ExportError> {
-    let mut speech = project.clone();
-    speech.timeline.overlays.clear();
-    speech.timeline.audio.clear();
-    let plan = plan(&speech, Codec::H264)?;
-    let helper = helper()?;
-    let tag = format!("{}-{}", std::process::id(), fnv(b"levels"));
-    let plan_path = std::env::temp_dir().join(format!("mycut-levels-{tag}.json"));
-    let out_path = std::env::temp_dir().join(format!("mycut-levels-out-{tag}.json"));
-    fs::write(
-        &plan_path,
-        serde_json::to_vec(&plan).map_err(std::io::Error::other)?,
-    )?;
-    let args = [
-        OsStr::new("levels"),
-        plan_path.as_os_str(),
-        out_path.as_os_str(),
-    ];
-    let result = run_helper(&helper, &args, &out_path, cancel, &mut progress)
-        .and_then(|()| quiet::read_levels(&out_path));
-    let _ = fs::remove_file(&plan_path);
-    let _ = fs::remove_file(&out_path);
-    Ok(quiet_spans(&result?, q))
-}
-
 fn run_helper(
     helper: &Path,
     args: &[&OsStr],
@@ -379,7 +401,7 @@ fn helper() -> Result<PathBuf, ExportError> {
 }
 
 /// A stable fingerprint, so a new helper gets a new file name.
-fn fnv(bytes: &[u8]) -> u64 {
+pub(crate) fn fnv(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
     })

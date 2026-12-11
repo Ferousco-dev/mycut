@@ -2,12 +2,13 @@
 
 Local-first agentic video editor for Apple Silicon Macs. Rust + Tauri 2 core, strict TypeScript + React UI.
 
-Read `RULE.md` before working. Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/decisions/`.
+Read `RULE.md` before working. Where it's going: `docs/VISION.md`. Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/decisions/`.
 
 ## Map
 - `app/` Tauri shell (Rust)
 - `ui/` React + strict TS
 - `cli/` `mycut` CLI and `mycut mcp` server
+- `.claude/skills/mycut-demo` the demo-video recipe Claude follows
 - `crates/time` integer ticks, 120,000 per second (from OpenCut)
 - `crates/project` timeline model and commands (depends on nothing but time)
 - `crates/compositor` wgpu renderer, WASM preview + native export
@@ -28,11 +29,11 @@ Read `RULE.md` before working. Architecture: `docs/ARCHITECTURE.md`. Decisions: 
 - `pnpm -C ui dev` previews the screens in a browser with sample data. `pnpm -C ui tauri dev -c ../app/tauri.conf.json` runs the Mac app.
 - `cargo run -p mycut-cli -- tools` lists every tool; `mycut run <file> <tool> name=value` edits a project file. The app watches the same file.
 
-Personal tool, never released. Design: `docs/DESIGN.md`.
+Open source (MIT), built for the owner's own videos first. Design: `docs/DESIGN.md`.
 
 ## Traps
 - Every project edit is a command (ARC-1). Never mutate the project from anywhere else.
-- No Python in the shipped app. Templates never contain code (DEV-4).
+- No Python inside MyCut. It may call tools the owner installed (Pocket TTS, whisper-cli) as outside programs (decision 0006). Templates never contain code (DEV-4).
 - OpenCut notes: `docs/research/opencut.md`.
 - The owner has limited internet data: ask before downloads over ~50 MB (PLT-3). Model files are GBs.
 - Export is AVFoundation, not FFmpeg (decision 0004). Building needs Xcode's `swiftc`. Don't copy GPL code from Shotcut, Kdenlive or Olive.

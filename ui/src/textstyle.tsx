@@ -5,6 +5,7 @@ import { useRef } from "react";
 import type { TextStyle } from "./api";
 import { textCss } from "./api";
 import { Slider } from "./controls";
+import { Select } from "./select";
 
 export const FONTS = ["System", "Helvetica Neue", "Avenir Next", "Futura", "Georgia", "Menlo", "Impact"];
 
@@ -48,9 +49,8 @@ export function TextStyleRows({ style, apply }: { style: TextStyle; apply: Apply
   return (
     <>
       <div className="row wide"><label>Font</label>
-        <select className="field input" aria-label="Font" value={style.font} onChange={(e) => apply({ font: e.target.value })}>
-          {fonts.map((f) => <option key={f} value={f}>{f === "System" ? "System (SF Pro)" : f}</option>)}
-        </select>
+        <Select label="Font" value={style.font} onChange={(font) => apply({ font })}
+          options={fonts.map((f) => ({ value: f, label: f === "System" ? "System (SF Pro)" : f, ...(f === "System" ? {} : { style: { fontFamily: f } }) }))} />
       </div>
       <Slider label="Size" value={style.size} min={12} max={400} step={1} show={(v) => `${Math.round(v)}`}
         onCommit={(v) => apply({ size: v })} />
@@ -96,6 +96,15 @@ export function CaptionStyle({ style, y, apply }: { style: TextStyle; y: number;
           ))}
         </div>
       </div>
+      {(style.words?.length ?? 0) > 0 && (
+        <div className="row wide"><label>Words</label>
+          <div className="seg" role="group" aria-label="How words appear">
+            {([["All", "none"], ["Karaoke", "karaoke"], ["Pop", "pop"]] as const).map(([label, v]) => (
+              <button key={v} aria-selected={(style.animate ?? "none") === v} onClick={() => apply({ animate: v })}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <TextStyleRows style={style} apply={apply} />
     </>
   );

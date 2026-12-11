@@ -182,6 +182,18 @@ pub fn validate(project: &Project) -> Result<(), &'static str> {
     {
         return Err("a track is in the wrong place");
     }
+    if tl.markers.len() > crate::model::MAX_MARKERS
+        || tl.markers.windows(2).any(|w| w[0].at > w[1].at)
+        || tl
+            .markers
+            .iter()
+            .any(|m| m.at.is_negative() || m.note.chars().count() > crate::model::MAX_NOTE_CHARS)
+    {
+        return Err("the markers are out of order or too long");
+    }
+    for m in &tl.markers {
+        take(m.id)?;
+    }
     for track in tl.tracks() {
         take(track.id)?;
         for clip in &track.clips {
@@ -218,11 +230,11 @@ fn check_track(project: &Project, track: &Track) -> Result<(), &'static str> {
         match &clip.content {
             ClipContent::Media { media, kind } => {
                 let asset = project.media(*media).ok_or("a clip uses missing media")?;
-                if asset.kind != *kind {
+                if !kind.plays(asset.kind) {
                     return Err("a clip's media type doesn't match its file");
                 }
                 if let Some(length) = asset.duration
-                    && clip.source_start + clip.duration > length
+                    && clip.source_start + clip.source_len() > length + crate::model::ROUNDING
                 {
                     return Err("a clip runs past the end of its media");
                 }
@@ -247,6 +259,18 @@ fn check_track(project: &Project, track: &Track) -> Result<(), &'static str> {
         }
         if !clip.look.is_valid() {
             return Err("a clip's look is out of range");
+        }
+        if !(clip.speed == 0.0 || crate::model::SPEED_RANGE.contains(&clip.speed)) {
+            return Err("a clip's speed is out of range");
+        }
+        if clip
+            .transition
+            .is_some_and(|t| t.length <= MediaTime::ZERO || t.length > crate::model::MAX_TRANSITION)
+        {
+            return Err("a clip's transition is too long or too short");
+        }
+        if !clip.keys.is_valid() {
+            return Err("a clip's keyframes are out of order or out of range");
         }
         if clip.fade_in.is_negative()
             || clip.fade_out.is_negative()

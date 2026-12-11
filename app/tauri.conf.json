@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../ui/dist",
     "devUrl": "http://localhost:5173",
-    "beforeDevCommand": "pnpm -C ../ui dev",
-    "beforeBuildCommand": "pnpm -C ../ui build"
+    "beforeDevCommand": "pnpm -C \"$(git rev-parse --show-toplevel)/ui\" dev",
+    "beforeBuildCommand": "pnpm -C \"$(git rev-parse --show-toplevel)/ui\" build"
   },
   "app": {
     "windows": [

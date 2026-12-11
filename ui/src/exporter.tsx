@@ -12,6 +12,7 @@ type Phase =
 
 export function ExportSheet({ project, length, onClose }: { project: Project; length: number; onClose: () => void }) {
   const [codec, setCodec] = useState<"h264" | "hevc">("h264");
+  const [even, setEven] = useState(true);
   const [phase, setPhase] = useState<Phase>({ kind: "pick" });
   const s = project.settings;
   const fps = s.frame_rate.num / s.frame_rate.den;
@@ -36,7 +37,7 @@ export function ExportSheet({ project, length, onClose }: { project: Project; le
   const start = async () => {
     if (!inApp) { setPhase({ kind: "failed", message: "This is a preview. Open the MyCut app to export." }); return; }
     try {
-      const { path } = await api.export(codec);
+      const { path } = await api.export(codec, even);
       setPhase({ kind: "running", progress: 0, path });
     } catch (e) {
       setPhase({ kind: "failed", message: asFailure(e).message });
@@ -60,6 +61,10 @@ export function ExportSheet({ project, length, onClose }: { project: Project; le
             <dt>Length</dt><dd>{timecode(length, fps)}</dd>
             <dt>Saves to</dt><dd>Movies › MyCut</dd>
           </dl>
+          <label className="check">
+            <input type="checkbox" checked={even} onChange={(e) => setEven(e.target.checked)} />
+            Even out loudness for social (-14 LUFS)
+          </label>
           <div className="sheet-actions">
             <button className="push plain" onClick={onClose}>Cancel</button>
             <button className="push" onClick={() => void start()} disabled={length === 0} autoFocus>Export</button>

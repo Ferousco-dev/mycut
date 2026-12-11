@@ -250,6 +250,9 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .canvas video, .canvas img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .canvas .blank { position: absolute; inset: 0; display: grid; place-items: center; color: var(--label-3); font-size: 13px; text-align: center; line-height: 1.5; }
 .overlay-text { position: absolute; left: 50%; top: 50%; font-weight: 700; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); white-space: nowrap; pointer-events: none; }
+.word-pop { animation: word-pop 160ms var(--ease) both; }
+@keyframes word-pop { from { transform: scale(.6); } 70% { transform: scale(1.02); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .word-pop { animation: none; } }
 .asset video, .asset img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .asset .glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--label-2); }
 .asset .glyph svg { width: 22px; height: 22px; }
@@ -411,3 +414,56 @@ select.field.input { -webkit-appearance: none; appearance: none; padding-right: 
 .safe { position: absolute; border: 1px dashed rgba(255,255,255,.75); border-radius: 2px; box-shadow: 0 0 0 9999px rgba(0,0,0,.38); pointer-events: none; z-index: 5; }
 .safe-note { position: absolute; left: 0; right: 0; bottom: -22px; text-align: center; font-size: 10.5px; color: rgba(255,255,255,.85); }
 .tbtn[aria-pressed=true] { color: var(--accent); }
+
+/* Keyframe diamonds beside inspector sliders */
+.keybtn { width: 18px; height: 18px; display: grid; place-items: center; color: var(--label-3, var(--label-2)); border-radius: 4px; flex: none; margin-left: 4px; }
+.keybtn .i { width: 12px; height: 12px; }
+.keybtn.has { color: var(--label-2); }
+.keybtn.on { color: var(--accent); }
+.keybtn.on .i path { fill: currentColor; }
+.keybtn:hover:not(:disabled) { background: var(--fill-2); }
+.keybtn:disabled { opacity: .35; }
+.clip .kf { position: absolute; bottom: 3px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); background: #fff; opacity: .85; border-radius: 1px; pointer-events: none; }
+.row:has(> .keybtn) { grid-template-columns: 70px 1fr 54px 18px; gap: 6px; }
+.row > .keybtn { margin-left: 0; }
+.canvas .tlayer { position: absolute; inset: 0; }
+.clip .tr { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(255,255,255,.35), rgba(255,255,255,0)); pointer-events: none; border-radius: 4px 0 0 4px; }
+.tl .marker { position: absolute; top: 0; left: 0; transform: translateX(calc(var(--x, 0px) - 5px)); width: 10px; height: 12px; z-index: 4; padding: 0; border: 0; background: #ffd60a; clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); cursor: pointer; }
+.tl .marker:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sheet .check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0 12px; }
+
+/* Scrollbars: thin, like macOS overlay scrollers. */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .22) transparent; }
+::-webkit-scrollbar { width: 7px; height: 7px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .2); border-radius: 4px; border: 1px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .36); }
+
+/* Pop-up button and its menu (select.tsx). */
+.field.popup { width: 100%; min-width: 0; border: 0; color: var(--label); font: inherit; font-size: 12px; gap: 6px; cursor: default; text-align: left; }
+.field.popup:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(10, 132, 255, .55); }
+.field.popup[aria-expanded="true"] { background: var(--fill-2); }
+.popup-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popup-value.placeholder { color: var(--label-3); }
+.field.popup .i { width: 10px; height: 10px; color: var(--label-2); flex: none; }
+.menu { position: fixed; z-index: 50; margin: 0; padding: 5px; list-style: none; overflow-y: auto; background: #2b2b2d; border-radius: 7px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .14), 0 10px 30px rgba(0, 0, 0, .5); outline: none; animation: menu-in 120ms var(--ease); }
+.menu li { display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 10px 0 4px; border-radius: 4px; font-size: 13px; color: var(--label); white-space: nowrap; cursor: default; }
+.menu li .i { width: 12px; height: 12px; flex: none; }
+.menu li.on { background: var(--accent-fill); color: #fff; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .menu { animation: none; } }
+
+/* A clip's sound (wave.tsx): wave, volume line, fade handles. */
+.lane:not(.main):has(.clip.audio) { height: 40px; }
+.clip .sound { position: absolute; left: 0; right: 0; bottom: 0; top: 14px; }
+.clip.audio .sound { top: 0; }
+.clip.video .sound { top: auto; height: 22px; background: rgba(0, 0, 0, .28); }
+.clip .sound canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.clip .vol-line { position: absolute; left: 0; right: 0; height: 9px; margin-top: -4px; cursor: ns-resize; touch-action: none; z-index: 1; }
+.clip .vol-line::after { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 1px; background: rgba(255, 255, 255, .7); }
+.clip[aria-selected="true"] .vol-line::after, .clip .vol-line:hover::after, .clip .vol-line.live::after { background: #ffd60a; height: 1.5px; }
+.clip .vol-line b { position: absolute; left: 6px; bottom: 7px; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, .75); font-size: 10px; font-weight: 600; color: #fff; }
+.clip .fade-knob { position: absolute; top: 1px; width: 9px; height: 9px; margin-left: -4px; margin-right: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .5); cursor: ew-resize; touch-action: none; z-index: 2; opacity: 0; transition: opacity var(--fast); }
+.clip:hover .fade-knob, .clip[aria-selected="true"] .fade-knob { opacity: 1; }
+.clip .fade-ramp { position: absolute; top: 0; height: 100%; pointer-events: none; }
+.clip .fade-ramp path { stroke: rgba(255, 255, 255, .7); stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
