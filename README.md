@@ -1,3 +1,9 @@
+
+
+
+<p align="center">
+  <a href="docs/media/demo.mp4"><img alt="Watch the demo: Claude makes a folder, drags it onto VS Code, writes a Go program and runs it, all narrated" src="docs/media/demo.jpg" width="900"></a>
+</p>
 <p align="center">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-000000?logo=rust&logoColor=white">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white">
@@ -8,10 +14,6 @@
 </p>
 
 <p align="center"><b>A video editor your coding agent can use. Everything stays on your Mac.</b></p>
-
-<p align="center">
-  <a href="docs/media/demo.mp4"><img alt="Watch the demo: Claude makes a folder, drags it onto VS Code, writes a Go program and runs it, all narrated" src="docs/media/demo.jpg" width="900"></a>
-</p>
 
 <p align="center"><a href="docs/media/demo.mp4">▶ Watch the 57-second demo</a>. Nobody touched the mouse: Claude Code drove the Mac, recorded it, narrated it in the owner's voice and edited it with MyCut.</p>
 
